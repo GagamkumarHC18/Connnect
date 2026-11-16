@@ -1,0 +1,1 @@
+Shift and roster management module placeholder.

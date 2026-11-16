@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Choose Portal | CONNECT{% endblock %}
+{% block content %}
+<h1 class="h2 fw-bold mb-2">Choose your CONNECT portal</h1><p class="text-secondary mb-4">Select the account type you use.</p>
+<div class="row g-3">
+  {% for role, label, desc in [
+    ("contract_worker","Contract Worker","Airport contract workforce"),
+    ("company_employee","Company Employee","Company staff access"),
+    ("hr_admin","HR Administrator","Workforce administration")
+  ] %}
+  <div class="col-md-4"><div class="portal-card h-100"><h2 class="h5">{{ label }}</h2><p>{{ desc }}</p>
+    <a class="btn btn-primary w-100 mb-2" href="{{ url_for('login', role=role) }}">Login</a>
+    {% if role != "hr_admin" %}<a class="btn btn-outline-primary w-100" href="{{ url_for('register', role=role) }}">Create account</a>{% else %}<small class="text-secondary">HR accounts are created by the system administrator.</small>{% endif %}
+  </div></div>
+  {% endfor %}
+</div>
+{% endblock %}

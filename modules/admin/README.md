@@ -1,0 +1,1 @@
+HR administration, dashboards, notifications and audit logs module placeholder.

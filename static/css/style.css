@@ -1,0 +1,143 @@
+:root {
+  --navy: #102b50;
+  --blue: #1769aa;
+  --blue-deep: #0d3f73;
+  --light-blue: #ebf4ff;
+  --white: #ffffff;
+  --text: #172b43;
+  --muted: #5f728a;
+  --line: #dfeaf6;
+}
+
+body {
+  background: #f5f8fc;
+  color: var(--text);
+}
+
+.connect-nav {
+  background: var(--navy);
+}
+
+.landing-page,
+.company-info-section {
+  background: transparent;
+}
+
+.section-heading {
+  margin-bottom: 2rem;
+}
+
+.section-kicker {
+  display: inline-block;
+  font-size: 0.72rem;
+  letter-spacing: 0.18rem;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--blue);
+  background: rgba(23, 105, 170, 0.08);
+  padding: 0.5rem 0.8rem;
+  border-radius: 999px;
+}
+
+.section-title {
+  margin-top: 0.9rem;
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 800;
+  color: var(--navy);
+}
+
+.portal-grid {
+  margin-top: 1rem;
+}
+
+.portal-card {
+  background: linear-gradient(180deg, #ffffff 0%, #f7fbff 100%);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 2rem 1.5rem;
+  box-shadow: 0 14px 32px rgba(16, 43, 80, 0.08);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.portal-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 36px rgba(16, 43, 80, 0.12);
+}
+
+.portal-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--blue) 0%, var(--blue-deep) 100%);
+  color: var(--white);
+  font-weight: 800;
+  margin-bottom: 1rem;
+}
+
+.portal-card h2 {
+  font-size: 1.35rem;
+  font-weight: 700;
+  margin-bottom: 0.8rem;
+  color: var(--navy);
+}
+
+.portal-card p {
+  color: var(--muted);
+  line-height: 1.7;
+  min-height: 96px;
+  margin-bottom: 1.25rem;
+}
+
+.portal-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.7rem 1rem;
+  border-radius: 10px;
+  background: var(--light-blue);
+  color: var(--blue-deep);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.portal-link:hover {
+  background: #dfeeff;
+  color: var(--blue-deep);
+}
+
+.company-info-section {
+  margin-top: 4rem;
+}
+
+.company-info-blank {
+  min-height: 260px;
+  border: 1px dashed rgba(23, 105, 170, 0.35);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.auth-card {
+  max-width: 520px;
+  background: #fff;
+  border: 1px solid #e2eaf2;
+  border-radius: 18px;
+  padding: 28px;
+  box-shadow: 0 12px 32px #193b5c0d;
+}
+
+.form-control {
+  padding: .7rem .85rem;
+}
+
+@media (max-width: 767.98px) {
+  .portal-card p {
+    min-height: auto;
+  }
+
+  .company-info-blank {
+    min-height: 180px;
+  }
+}

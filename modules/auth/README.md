@@ -1,0 +1,1 @@
+Authentication module placeholder. Next increment: role-based registration, simulated OTP verification and secure login. Successful login grants access according to the user's selected role; no HR approval is required. Never collect or store full Aadhaar numbers or OTPs. Real Aadhaar OTP/biometric checks require an authorized provider integration.

@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}My Profile | CONNECT{% endblock %}
+{% block content %}
+<div class="portal-card"><h1 class="h3 fw-bold">My Profile</h1><dl class="row mt-3"><dt class="col-sm-3">Name</dt><dd class="col-sm-9">{{ user.full_name }}</dd><dt class="col-sm-3">Email</dt><dd class="col-sm-9">{{ user.email }}</dd><dt class="col-sm-3">Phone</dt><dd class="col-sm-9">{{ user.phone or "Not provided" }}</dd><dt class="col-sm-3">Role</dt><dd class="col-sm-9">{{ role_label }}</dd><dt class="col-sm-3">Email verified</dt><dd class="col-sm-9">{{ "Yes" if user.is_email_verified else "No" }}</dd></dl><a class="btn btn-outline-primary" href="{{ url_for('dashboard') }}">Back to dashboard</a></div>
+{% endblock %}

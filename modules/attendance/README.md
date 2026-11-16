@@ -1,0 +1,1 @@
+Attendance check-in/check-out will be implemented after authentication. GPS geofencing must be validated server-side; browser coordinates alone are not proof of presence.

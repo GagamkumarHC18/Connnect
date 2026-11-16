@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}CONNECT | Workforce Management{% endblock %}
+{% block content %}
+<section class="landing-page">
+  <div class="section-heading text-center mb-4">
+    <span class="section-kicker">CONNECT</span>
+    <h1 class="section-title">Explore Portals</h1>
+  </div>
+
+  <div class="row g-4 portal-grid">
+    <div class="col-md-4">
+      <div class="portal-card h-100">
+        <div class="portal-icon">CW</div>
+        <h2>Contract Workers</h2>
+        <p>Access essential workforce tools, schedules, attendance records, and daily operational information.</p>
+        <a class="portal-link" href="{{ url_for('portal_selection') }}">Open portal</a>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="portal-card h-100">
+        <div class="portal-icon">CE</div>
+        <h2>Company Employees</h2>
+        <p>Review workplace information, access employee resources, and manage your role-specific portal experience.</p>
+        <a class="portal-link" href="{{ url_for('portal_selection') }}">Open portal</a>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="portal-card h-100">
+        <div class="portal-icon">HR</div>
+        <h2>HR Administrators</h2>
+        <p>Manage workforce administration, approvals, and essential operational oversight through the administrator portal.</p>
+        <a class="portal-link" href="{{ url_for('portal_selection') }}">Open portal</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="company-info-section">
+  <div class="section-heading text-center mb-4">
+    <h2 class="section-title">Company Information</h2>
+  </div>
+  <div class="company-info-blank" aria-label="Company information placeholder"></div>
+</section>
+{% endblock %}

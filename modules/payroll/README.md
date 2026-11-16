@@ -1,0 +1,1 @@
+Payroll and payslip module placeholder. Restrict access by role and audit sensitive actions.

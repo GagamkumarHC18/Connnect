@@ -1,0 +1,1 @@
+Employee profiles and document metadata will be implemented after authentication and HR approval.
