@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}User Details | CONNECT{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <span class="badge text-bg-primary">HR Administrator</span>
+    <h1 class="h2 fw-bold mt-2">User Profile Monitoring</h1>
+    <p class="text-secondary mb-0">Review profile details and manage the account state safely.</p>
+  </div>
+  <div class="d-flex gap-2 align-items-center">
+    <a href="{{ url_for('admin_users') }}" class="btn btn-outline-secondary">Back to Monitoring</a>
+    <form method="post" action="{{ url_for('logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-outline-danger">Logout</button>
+    </form>
+  </div>
+</div>
+
+<div class="profile-shell">
+  <div class="profile-card">
+    <div class="row g-4 align-items-center mb-4">
+      <div class="col-md-3 text-center">
+        {% if user.profile_photo %}
+          <div class="profile-photo-wrap mx-auto">
+            <img src="{{ url_for('static', filename='uploads/profile_photos/' + user.profile_photo) }}" alt="{{ user.full_name }} profile" class="profile-photo">
+          </div>
+        {% else %}
+          <div class="profile-photo-wrap mx-auto">
+            <img src="{{ default_avatar }}" alt="{{ user.full_name }} default avatar" class="profile-photo">
+          </div>
+        {% endif %}
+      </div>
+      <div class="col-md-9">
+        <div class="eyebrow">{{ role_label }}</div>
+        <h2 class="h3 fw-bold mb-2">{{ user.full_name }}</h2>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          {% if user.is_active %}
+            <span class="badge text-bg-success">Active account</span>
+          {% else %}
+            <span class="badge text-bg-danger">Inactive account</span>
+          {% endif %}
+          {% if not user.is_email_verified %}
+            <span class="badge text-bg-warning text-dark">Pending verification</span>
+          {% endif %}
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          {% if user.id != session.get('user_id') %}
+            <form method="post" action="{{ url_for('admin_user_status', user_id=user.id) }}" onsubmit="return confirm('{{ 'Activate this account?' if not user.is_active else 'Deactivate this account?' }}');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="{{ 'activate' if not user.is_active else 'deactivate' }}">
+              <button class="btn {{ 'btn-success' if not user.is_active else 'btn-outline-danger' }}">{{ 'Activate account' if not user.is_active else 'Deactivate account' }}</button>
+            </form>
+          {% else %}
+            <button class="btn btn-secondary" disabled>Cannot modify your own account</button>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-md-6"><div class="metric-box"><span class="metric-label">Employee ID</span><strong>{{ user.employee_id or '—' }}</strong></div></div>
+      <div class="col-md-6"><div class="metric-box"><span class="metric-label">Role</span><strong>{{ role_label }}</strong></div></div>
+      <div class="col-md-6"><div class="metric-box"><span class="metric-label">Email</span><strong>{{ user.email }}</strong></div></div>
+      <div class="col-md-6"><div class="metric-box"><span class="metric-label">Phone</span><strong>{{ user.phone or '—' }}</strong></div></div>
+      <div class="col-md-6"><div class="metric-box"><span class="metric-label">Designation</span><strong>{{ user.job_title or '—' }}</strong></div></div>
+      <div class="col-md-6"><div class="metric-box"><span class="metric-label">Registration Date</span><strong>{{ user.created_at.strftime('%Y-%m-%d %H:%M') if user.created_at else '—' }}</strong></div></div>
+      <div class="col-md-6"><div class="metric-box"><span class="metric-label">Last Login</span><strong>{{ user.last_login_at.strftime('%Y-%m-%d %H:%M') if user.last_login_at else 'Never' }}</strong></div></div>
+      <div class="col-md-6"><div class="metric-box"><span class="metric-label">Email Verification</span><strong>{{ 'Verified' if user.is_email_verified else 'Pending' }}</strong></div></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

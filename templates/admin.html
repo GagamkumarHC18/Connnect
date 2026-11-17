@@ -8,6 +8,7 @@
     <p class="text-secondary mb-0">Review workforce accounts and search user records.</p>
   </div>
   <form method="post" action="{{ url_for('logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button class="btn btn-outline-danger">Logout</button>
   </form>
 </div>

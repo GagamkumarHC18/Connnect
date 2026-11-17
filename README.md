@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # CONNECT – Authentication Foundation
 
 ## Included in this increment
@@ -43,6 +42,3 @@ Dashboards are functional role-specific landing pages, but attendance, shifts, l
 
 ## Security
 Never collect or store full Aadhaar numbers or real Aadhaar OTPs. Authorized provider integration is required for Aadhaar/biometric authentication. Use HTTPS, CSRF protection, rate limiting, migrations, monitoring and secure secrets before production.
-=======
-# private-project
->>>>>>> 7249724b43f5827615cfb42c4fb542c52d03336d
