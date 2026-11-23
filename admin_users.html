@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}User Monitoring | CONNECT{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <span class="badge text-bg-primary">HR Administrator</span>
+    <h1 class="h2 fw-bold mt-2">User Monitoring</h1>
+    <p class="text-secondary mb-0">Monitor workforce accounts, search records and manage account status.</p>
+  </div>
+  <div class="d-flex gap-2 align-items-center">
+    <a href="{{ url_for('hr_dashboard') }}" class="btn btn-outline-secondary">Back to Dashboard</a>
+    <form method="post" action="{{ url_for('logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-outline-danger">Logout</button>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-2"><div class="metric-box"><span class="metric-label">Total Users</span><strong>{{ stats.total_users }}</strong></div></div>
+  <div class="col-md-2"><div class="metric-box"><span class="metric-label">Active</span><strong>{{ stats.active_users }}</strong></div></div>
+  <div class="col-md-2"><div class="metric-box"><span class="metric-label">Inactive</span><strong>{{ stats.inactive_users }}</strong></div></div>
+  <div class="col-md-2"><div class="metric-box"><span class="metric-label">Pending</span><strong>{{ stats.pending_users }}</strong></div></div>
+  <div class="col-md-2"><div class="metric-box"><span class="metric-label">Employees</span><strong>{{ stats.company_employees }}</strong></div></div>
+  <div class="col-md-2"><div class="metric-box"><span class="metric-label">Contractors</span><strong>{{ stats.contract_workers }}</strong></div></div>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-body">
+    <form method="get" action="{{ url_for('admin_users') }}" class="row g-2 align-items-end">
+      <div class="col-md-4">
+        <label for="q" class="form-label fw-semibold">Search</label>
+        <input id="q" name="q" type="search" class="form-control" value="{{ search_query }}" placeholder="Name, email or employee ID">
+      </div>
+      <div class="col-md-2">
+        <label for="role" class="form-label fw-semibold">Role</label>
+        <select id="role" name="role" class="form-select">
+          <option value="all" {% if role_filter == 'all' %}selected{% endif %}>All roles</option>
+          <option value="hr_admin" {% if role_filter == 'hr_admin' %}selected{% endif %}>HR Admin</option>
+          <option value="company_employee" {% if role_filter == 'company_employee' %}selected{% endif %}>Company Employee</option>
+          <option value="contract_worker" {% if role_filter == 'contract_worker' %}selected{% endif %}>Contract Worker</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label for="status" class="form-label fw-semibold">Status</label>
+        <select id="status" name="status" class="form-select">
+          <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All statuses</option>
+          <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
+          <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive</option>
+          <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label for="sort" class="form-label fw-semibold">Sort</label>
+        <select id="sort" name="sort" class="form-select">
+          <option value="created_at_desc" {% if sort == 'created_at_desc' %}selected{% endif %}>Newest first</option>
+          <option value="created_at_asc" {% if sort == 'created_at_asc' %}selected{% endif %}>Oldest first</option>
+        </select>
+      </div>
+      <div class="col-md-2 d-grid">
+        <button type="submit" class="btn btn-primary">Apply Filters</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="table-responsive card border-0 shadow-sm">
+  <table class="table table-hover align-middle mb-0">
+    <thead class="table-light">
+      <tr>
+        <th>User ID</th>
+        <th>Full name</th>
+        <th>Email</th>
+        <th>Phone</th>
+        <th>Role</th>
+        <th>Designation</th>
+        <th>Status</th>
+        <th>Registered</th>
+        <th>Last login</th>
+        <th class="text-center">View</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if users %}
+        {% for user in users %}
+        <tr>
+          <td>{{ user.employee_id or user.id }}</td>
+          <td>{{ user.full_name }}</td>
+          <td>{{ user.email }}</td>
+          <td>{{ user.phone or '—' }}</td>
+          <td><span class="badge text-bg-secondary">{{ role_labels.get(user.role, user.role) }}</span></td>
+          <td>{{ user.job_title or '—' }}</td>
+          <td>
+            {% if user.is_active %}
+              <span class="badge text-bg-success">Active</span>
+            {% else %}
+              <span class="badge text-bg-danger">Inactive</span>
+            {% endif %}
+            {% if not user.is_email_verified %}
+              <span class="badge text-bg-warning text-dark ms-1">Pending</span>
+            {% endif %}
+          </td>
+          <td>{{ user.created_at.strftime('%Y-%m-%d') if user.created_at else '—' }}</td>
+          <td>{{ user.last_login_at.strftime('%Y-%m-%d %H:%M') if user.last_login_at else 'Never' }}</td>
+          <td class="text-center"><a href="{{ url_for('admin_user_detail', user_id=user.id) }}" class="btn btn-sm btn-outline-primary">Open</a></td>
+        </tr>
+        {% endfor %}
+      {% else %}
+        <tr>
+          <td colspan="10" class="text-center text-secondary py-5">No user records match the current search and filter criteria.</td>
+        </tr>
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+
+{% if pagination.pages > 1 %}
+<nav aria-label="User monitoring pagination" class="mt-4">
+  <ul class="pagination justify-content-center">
+    <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+      <a class="page-link" href="{{ url_for('admin_users', page=pagination.prev_num if pagination.has_prev else 1, q=search_query, role=role_filter, status=status_filter, sort=sort) }}">Previous</a>
+    </li>
+    {% for page_num in range(1, pagination.pages + 1) %}
+      <li class="page-item {% if page_num == pagination.page %}active{% endif %}">
+        <a class="page-link" href="{{ url_for('admin_users', page=page_num, q=search_query, role=role_filter, status=status_filter, sort=sort) }}">{{ page_num }}</a>
+      </li>
+    {% endfor %}
+    <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+      <a class="page-link" href="{{ url_for('admin_users', page=pagination.next_num if pagination.has_next else pagination.pages, q=search_query, role=role_filter, status=status_filter, sort=sort) }}">Next</a>
+    </li>
+  </ul>
+</nav>
+{% endif %}
+{% endblock %}

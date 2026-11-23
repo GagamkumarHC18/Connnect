@@ -1,0 +1,8 @@
+﻿{% extends "base.html" %}
+{% block title %}Privacy and Security | CONNECT{% endblock %}
+{% block content %}
+<div class="settings-panel"><a href="{{ url_for('settings.home') }}" class="small">&larr; Back to Settings</a><div class="eyebrow mt-3">YOUR INFORMATION</div><h1 class="h2 fw-bold">Privacy and security</h1><div class="card border-0 shadow-sm mb-3"><div class="card-body"><h2 class="h5">Keep your account safe</h2><p>Use a password that you do not use on other sites. CONNECT stores a protected password version, not your plain password.</p><a class="btn btn-outline-primary" href="{{ url_for('change_password') }}">Change password</a></div></div>
+  <div class="card border-0 shadow-sm"><div class="card-body"><h2 class="h5">Face consent history</h2>{% for consent in consents %}<div class="border-bottom py-2"><strong>{{ 'Active' if not consent.withdrawn_at else 'Withdrawn' }}</strong><span class="small text-secondary"> â€” {{ consent.consented_at.strftime('%d %b %Y, %I:%M %p') }}{% if consent.withdrawn_at %}; withdrawn {{ consent.withdrawn_at.strftime('%d %b %Y, %I:%M %p') }}{% endif %}</span></div>{% else %}<p class="text-secondary">You have not given face registration consent.</p>{% endfor %}<p class="small text-secondary mt-3 mb-0">To withdraw consent and remove your saved face record, open Attendance and choose â€œWithdraw consentâ€.</p><a class="btn btn-outline-primary mt-3" href="{{ url_for('attendance_home') }}">Open Attendance</a></div></div>
+</div>
+{% endblock %}
+

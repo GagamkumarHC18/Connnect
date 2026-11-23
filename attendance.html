@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Attendance | CONNECT{% endblock %}
+{% block content %}
+<section class="attendance-page">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div><span class="eyebrow">{{ role_label }}</span><h1 class="h2 fw-bold mt-2 mb-1">My Attendance</h1><p class="text-secondary mb-0">Track today's work time and review recent attendance.</p></div>
+    <a class="btn btn-outline-primary" href="{{ url_for('dashboard') }}">Back to dashboard</a>
+  </div>
+  <div id="attendance-message" class="alert d-none" role="status" aria-live="polite"></div>
+  <section class="attendance-card mb-4" aria-labelledby="today-heading">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><h2 id="today-heading" class="h5 mb-0">Today's attendance</h2><span id="attendance-status" class="badge rounded-pill text-bg-secondary">Loading</span></div>
+    <div class="row g-3 attendance-metrics">
+      <div class="col-6 col-lg-3"><div class="attendance-metric"><span>Check-in</span><strong id="check-in-time">—</strong></div></div>
+      <div class="col-6 col-lg-3"><div class="attendance-metric"><span>Check-out</span><strong id="check-out-time">—</strong></div></div>
+      <div class="col-6 col-lg-3"><div class="attendance-metric"><span>Working hours</span><strong id="working-time">0h 00m</strong></div></div>
+      {% if show_overtime %}<div class="col-6 col-lg-3"><div class="attendance-metric"><span>Regular today</span><strong id="regular-time">0h 00m</strong></div></div><div class="col-6 col-lg-3"><div class="attendance-metric"><span>Overtime today</span><strong id="overtime-time">0h 00m</strong></div></div>{% endif %}
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-4" id="attendance-actions"><button class="btn btn-primary" data-action="check-in">Check in</button><button class="btn btn-outline-primary" data-action="check-out">Check out</button></div>
+  </section>
+  {% if show_overtime %}<section class="attendance-card mb-4" aria-labelledby="overtime-heading"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h2 id="overtime-heading" class="h5 mb-1">Monthly overtime history</h2><p class="small text-secondary mb-0">Standard day: <span id="standard-hours">8</span> hours</p></div><label class="small">Month<input id="overtime-month" type="month" class="form-control form-control-sm"></label></div><p class="mb-3">Total overtime: <strong id="monthly-overtime">0h 00m</strong></p><div class="table-responsive"><table class="table align-middle attendance-table"><thead><tr><th>Date</th><th>Working</th><th>Regular</th><th>Overtime</th></tr></thead><tbody id="monthly-overtime-history"><tr><td colspan="4" class="text-secondary">Loading overtime…</td></tr></tbody></table></div></section>{% endif %}
+  <section class="attendance-card" aria-labelledby="history-heading">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3"><div><h2 id="history-heading" class="h5 mb-1">Attendance history</h2><p class="small text-secondary mb-0">Recent records, with date filters.</p></div>
+      <div class="d-flex flex-wrap align-items-end gap-2"><label class="small">From<input id="filter-from" type="date" class="form-control form-control-sm"></label><label class="small">To<input id="filter-to" type="date" class="form-control form-control-sm"></label><button id="clear-filters" type="button" class="btn btn-sm btn-outline-secondary">Clear</button></div>
+    </div>
+    <div class="table-responsive"><table class="table align-middle attendance-table"><thead><tr><th scope="col">Date</th><th scope="col">Check-in</th><th scope="col">Check-out</th><th scope="col">Working time</th>{% if show_overtime %}<th scope="col">Overtime</th>{% endif %}<th scope="col">Status</th></tr></thead><tbody id="attendance-history"><tr><td colspan="{{ 6 if show_overtime else 5 }}" class="text-secondary py-4">Loading attendance…</td></tr></tbody></table></div>
+  </section>
+</section>
+{% endblock %}
+{% block page_scripts %}<script>window.CONNECT_SHOW_OVERTIME = {{ 'true' if show_overtime else 'false' }};</script><script src="{{ url_for('static', filename='js/attendance.js') }}" defer></script>{% endblock %}

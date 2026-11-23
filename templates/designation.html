@@ -9,7 +9,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="mb-3">
       <label class="form-label">Employee</label>
-      <input class="form-control" value="{{ user.full_name }} ({{ user.employee_id or 'CON-00000' }})" readonly>
+      <input class="form-control" value="{{ user.full_name }} ({{ user.employee_id or 'Not provided' }})" readonly>
     </div>
     <div class="mb-3">
       <label class="form-label">Designation</label>

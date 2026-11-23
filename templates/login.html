@@ -14,8 +14,9 @@
         </button>
       </div>
     </div>
-    <button class="btn btn-primary w-100">Login</button>
+    <button class="btn btn-primary w-100" name="intent" value="dashboard">Sign in</button>
+    {% if role != "hr_admin" %}<section class="border rounded p-3 mt-3" aria-labelledby="biometric-registration-heading"><h2 class="h6 fw-bold" id="biometric-registration-heading">Biometric Registration</h2><p class="small text-secondary">Choose a method to register once. Your password above is checked first so the registration belongs to your account.</p><button class="btn btn-outline-primary w-100" name="intent" value="biometric_setup">Register Face</button><button class="btn btn-outline-secondary w-100 mt-2" type="button" disabled>Register Fingerprint / Supported Device Authentication - Not available</button><p class="form-text mb-0">No fingerprint reader or browser device-authentication service is connected. Ask HR about an approved attendance device.</p></section>{% endif %}
   </form>
-  {% if role != "hr_admin" %}<p class="mt-3 mb-0 small">New here? <a href="{{ url_for('register', role=role) }}">Create account</a></p>{% endif %}
+  {% if role != "hr_admin" %}<p class="mt-3 mb-1 small">New here? <a href="{{ url_for('register', role=role) }}">Create account</a></p><p class="mb-0 small">Already registered? <a href="{{ url_for('registration_status') }}">Check request status</a></p>{% endif %}
 </div>
 {% endblock %}

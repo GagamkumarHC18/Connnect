@@ -1,44 +1,25 @@
-# CONNECT – Authentication Foundation
+# CONNECT Attendance
 
-## Included in this increment
-- Separate contract worker and company employee registration/login.
-- HR administrator login; create HR accounts with `flask create-admin` (not public registration).
-- Development OTP verification: OTP is printed to the Flask terminal, stored only as a hash in MySQL, expires after five minutes and has a five-attempt limit.
-- No HR approval field or approval workflow. Successful verified registration allows immediate access.
-- Role-specific dashboards and role-protected dashboard routes.
-- Password hashing, session handling, logout and database health check.
-- MySQL database configuration and initialization.
+This module uses the existing CONNECT users, authentication, and attendance schema. Versioned migrations run during app startup and preserve existing records.
 
-## Setup (Windows / VS Code)
+## Personal attendance
 
-```powershell
-py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-Copy-Item .env.example .env
-```
+All endpoints require an active CONNECT login. State-changing requests use Flask-WTF CSRF protection. Employees and contract workers can access only their own records.
 
-Edit `.env`: set a strong `SECRET_KEY` and your MySQL password in `DATABASE_URL`. `OTP_DEV_SHOW=true` is for local development only. Do not enable debug mode or development OTP display in production.
+- `GET /api/attendance/me` returns today's record and up to 90 recent records.
+- `POST /api/attendance/check-in`
+- `POST /api/attendance/check-out`
+- `GET /api/attendance/overtime/me?month=YYYY-MM` is contract-worker-only.
 
-Run `database/schema.sql` in MySQL Workbench after replacing both `CHANGE_ME` values. Then:
+Break controls and break APIs are not available. Pre-existing `attendance_breaks` rows remain in the database and are not deleted.
 
-```powershell
-python -m flask --app app init-db
-python -m flask --app app run --debug
-```
+## HR monitoring and contract-worker overtime
 
-Open `http://127.0.0.1:5000`, choose a portal, register, and retrieve the development OTP from the Flask terminal. HR account setup:
+HR-only attendance tools provide company-wide attendance history, name/employee-ID search, date/month filtering, individual histories, and daily inferred absences for active employees without a record. CONNECT does not yet have work schedules, so absence is inferred only for a selected single date.
 
-```powershell
-python -m flask --app app create-admin
-```
+- `GET /api/attendance/admin/overview` provides organization-wide records and overtime.
+- `GET /api/attendance/admin/settings` and CSRF-protected `POST` manage the standard daily hours.
 
-Check database: `http://127.0.0.1:5000/health/db`
+The standard daily hours default to 8, can be configured by HR in quarter-hour increments, and persist in `attendance_settings`. Contract-worker overtime is calculated server-side from check-in to check-out. Regular time is capped at the configured daily standard; remaining time is overtime. Employees do not receive overtime data.
 
-Run tests: `pytest -q`
-
-## Scope / limitations
-Dashboards are functional role-specific landing pages, but attendance, shifts, leave, payroll, documents, notifications, reporting and audit-log actions are placeholders for later increments. OTP delivery is terminal-only; production email/SMS OTP requires a delivery provider. This is not a production-ready deployment.
-
-## Security
-Never collect or store full Aadhaar numbers or real Aadhaar OTPs. Authorized provider integration is required for Aadhaar/biometric authentication. Use HTTPS, CSRF protection, rate limiting, migrations, monitoring and secure secrets before production.
+Timestamps are stored as naive UTC datetimes. `ATTENDANCE_TIMEZONE` controls the work date; `ATTENDANCE_SHIFT_START` and `ATTENDANCE_GRACE_MINUTES` determine late status. `ATTENDANCE_HALF_DAY_MINUTES` controls short-day status at check-out. An open shift can be checked out after midnight.

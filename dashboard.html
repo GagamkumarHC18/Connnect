@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} | CONNECT{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4"><div><span class="badge text-bg-primary">{{ role }}</span><h1 class="h2 fw-bold mt-2">{{ title }}</h1><p class="text-secondary mb-0">{{ subtitle }}</p></div><form method="post" action="{{ url_for('logout') }}"><button class="btn btn-outline-danger">Logout</button></form></div>
+{% if role == "HR Administrator" %}
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="portal-card h-100">
+      <div class="text-primary fw-bold mb-2">CONNECT</div>
+      <h2 class="h5">User Monitoring</h2>
+      <p class="text-secondary mb-3">Search, monitor and manage user access across the workforce.</p>
+      <a href="{{ url_for('admin_users') }}" class="btn btn-primary">Open User Monitoring</a>
+    </div>
+  </div>
+</div>
+{% endif %}
+<div class="row g-3">
+  {% for title, desc, icon, route in [
+    ("My Profile","View and maintain your personal details","person", url_for('profile')),
+    ("Attendance" if role != "HR Administrator" else "Attendance Management","Check-in, check-out and attendance history","clock", url_for('employee_attendance') if role == "Company Employee" else (url_for('worker_attendance') if role == "Contract Worker" else (url_for('hr_attendance') if role == "HR Administrator" else None))),
+    ("Overtime","Review your personal overtime totals and monthly history","clock", url_for('worker_attendance') if role == "Contract Worker" else None),
+    ("Shifts & Rosters","View assigned work shifts","calendar", None),
+    ("Leave Management","Submit and track leave requests","calendar-check", None),
+    ("Payroll & Payslips","View salary information and payslips","wallet", None),
+    ("Notifications","Read workforce announcements","bell", None)
+  ] %}
+  {% if title != "Overtime" or role == "Contract Worker" %}<div class="col-md-4"><div class="portal-card h-100"><div class="text-primary fw-bold mb-2">CONNECT</div><h2 class="h5">{{ title }}</h2><p class="text-secondary mb-0">{{ desc }}</p>{% if route %}<a href="{{ route }}" class="btn btn-sm btn-outline-primary mt-3">Open</a>{% else %}<span class="small text-secondary">Module planned for next development phase</span>{% endif %}</div></div>{% endif %}
+  {% endfor %}
+</div>
+{% endblock %}

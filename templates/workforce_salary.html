@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}My Salary and Payslips | CONNECT{% endblock %}
+{% block content %}
+<div class="mb-4"><div class="eyebrow">YOUR PAY</div><h1 class="h2 fw-bold">Salary and payslips</h1><p class="text-secondary">Only payslips released by HR are available here.</p></div>
+<div class="table-responsive card border-0 shadow-sm"><table class="table align-middle mb-0"><thead><tr><th>Month</th><th>Category</th><th>Attendance days</th><th>Gross pay (INR)</th><th>Employee deductions (INR)</th><th>Net payable (INR)</th><th>Payslip</th></tr></thead><tbody>{% for slip in slips %}<tr><td>{{ '%04d-%02d'|format(slip.run.year,slip.run.month) }}</td><td>{{ role_labels.get(slip.role,slip.role) }}</td><td>{{ slip.attendance_days }}</td><td>{{ '%.2f'|format(slip.gross) }}</td><td>{{ '%.2f'|format(slip.employee_epf + slip.employee_esi + slip.other_deductions) }}</td><td><strong>{{ '%.2f'|format(slip.net_payable) }}</strong></td><td><a class="btn btn-sm btn-primary" href="{{ url_for('workforce.payslip_pdf', payslip_id=slip.id) }}">Download PDF</a></td></tr>{% else %}<tr><td colspan="7" class="text-center text-secondary py-5">HR has not released a payslip for you yet.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

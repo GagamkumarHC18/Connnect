@@ -18,10 +18,15 @@ class User(db.Model):
     password_hash = db.Column(db.String(255), nullable=False)
     role = db.Column(
         db.Enum("contract_worker", "company_employee", "hr_admin", name="user_role"),
-        nullable=False
+        nullable=False,
     )
     is_email_verified = db.Column(db.Boolean, nullable=False, default=False)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
+    # Existing accounts are treated as approved; public registration sets this to pending.
+    approval_status = db.Column(db.String(16), nullable=False, default="approved", server_default="approved", index=True)
+    approval_reviewed_by = db.Column(db.Integer, nullable=True)
+    approval_reviewed_at = db.Column(db.DateTime, nullable=True)
+    approval_note = db.Column(db.String(500), nullable=True)
     otp_hash = db.Column(db.String(64), nullable=True)
     otp_expires_at = db.Column(db.DateTime, nullable=True)
     otp_attempts = db.Column(db.Integer, nullable=False, default=0)

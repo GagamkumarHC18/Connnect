@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ role_label }} Login | CONNECT{% endblock %}
+{% block content %}
+<div class="auth-card mx-auto">
+  <h1 class="h3 fw-bold">{{ role_label }} Login</h1><p class="text-secondary">Sign in to your CONNECT workspace.</p>
+  <form method="post">
+    <div class="mb-3"><label class="form-label">Email address</label><input class="form-control" type="email" name="email" required></div>
+    <div class="mb-3">
+      <label class="form-label">Password</label>
+      <div class="password-field-wrap">
+        <input class="form-control password-toggle-field" type="password" name="password" required aria-label="Password">
+        <button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false" title="Show password">
+          <span aria-hidden="true">👁</span>
+        </button>
+      </div>
+    </div>
+    <button class="btn btn-primary w-100">Login</button>
+  </form>
+  {% if role != "hr_admin" %}<p class="mt-3 mb-0 small">New here? <a href="{{ url_for('register', role=role) }}">Create account</a></p>{% endif %}
+</div>
+{% endblock %}

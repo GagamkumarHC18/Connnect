@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Notifications | CONNECT{% endblock %}
+{% block content %}
+<div class="settings-panel"><a href="{{ url_for('settings.home') }}" class="small">&larr; Back to Settings</a><div class="eyebrow mt-3">YOUR UPDATES</div><h1 class="h2 fw-bold">Notifications</h1><p class="text-secondary">Choose the updates you want. Important account decisions remain visible in CONNECT.</p>
+  <form method="post" class="card border-0 shadow-sm mb-4"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="card-body">
+    <label class="settings-choice"><input type="checkbox" name="email_notifications" {% if preferences.email_notifications %}checked{% endif %}><span><strong>Email updates</strong><small>Receive account updates by email when email delivery is set up.</small></span></label>
+    <label class="settings-choice"><input type="checkbox" name="attendance_updates" {% if preferences.attendance_updates %}checked{% endif %}><span><strong>Attendance updates</strong><small>Receive notices about your attendance.</small></span></label>
+    <label class="settings-choice"><input type="checkbox" name="security_alerts" {% if preferences.security_alerts %}checked{% endif %}><span><strong>Security updates</strong><small>Receive important messages about your account.</small></span></label>
+    <button class="btn btn-primary mt-3">Save choices</button>
+  </div></form>
+  <h2 class="h4">Recent account messages</h2>
+  {% for notice in notices %}<div class="card border-0 shadow-sm mb-2"><div class="card-body d-flex flex-wrap justify-content-between gap-3"><div><strong>{{ notice.title }}</strong><p class="mb-1">{{ notice.message }}</p><small class="text-secondary">{{ notice.created_at.strftime('%d %b %Y, %I:%M %p') }}</small></div>{% if not notice.read_at %}<form method="post" action="{{ url_for('settings.mark_notification_read', notification_id=notice.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-primary">Mark as read</button></form>{% else %}<span class="badge text-bg-light align-self-start">Read</span>{% endif %}</div></div>{% else %}<p class="text-secondary">You have no account messages yet.</p>{% endfor %}
+</div>
+{% endblock %}

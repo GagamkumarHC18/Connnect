@@ -2,11 +2,12 @@
 {% block title %}{{ role_label }} Registration | CONNECT{% endblock %}
 {% block content %}
 <div class="auth-card mx-auto">
-  <h1 class="h3 fw-bold">{{ role_label }} Registration</h1><p class="text-secondary">Create your CONNECT account. No HR approval is required.</p>
+  <h1 class="h3 fw-bold">{{ role_label }} Registration</h1><p class="text-secondary">Create your account and verify your email. You can register your face before opening the CONNECT dashboard. HR reviews the face registration once; daily attendance uses a fresh face check.</p>
   <form method="post">
     <div class="mb-3"><label class="form-label">Full name</label><input class="form-control" name="full_name" maxlength="120" required></div>
     <div class="mb-3"><label class="form-label">Email address</label><input class="form-control" type="email" name="email" maxlength="190" required></div>
     <div class="mb-3"><label class="form-label">Phone (optional)</label><input class="form-control" name="phone" maxlength="20"></div>
+    <div class="mb-3"><label class="form-label" for="employee-id">Company Employee ID (if assigned)</label><input class="form-control" id="employee-id" name="employee_id" maxlength="20" autocomplete="off"><div class="form-text">Enter the ID given to you by the company. If you do not know it, leave this blank and ask HR. CONNECT will not make one up.</div></div>
     <div class="mb-3">
       <label class="form-label">Password</label>
       <div class="password-field-wrap">
@@ -26,8 +27,10 @@
         </button>
       </div>
     </div>
+    <section class="border rounded p-3 mb-3" aria-labelledby="registration-biometric-heading"><h2 class="h6 fw-bold" id="registration-biometric-heading">Biometric Registration</h2><label class="form-check mb-2"><input class="form-check-input" type="radio" name="biometric_method" value="face" checked><span class="form-check-label"><strong>Register Face</strong><span class="d-block small text-secondary">After email verification, capture your face and send it for one-time HR approval.</span></span></label><label class="form-check text-secondary"><input class="form-check-input" type="radio" value="device" disabled><span class="form-check-label"><strong>Register Fingerprint / Supported Device Authentication</strong><span class="d-block small">Not available here: no compatible browser authenticator or fingerprint reader is configured. Ask HR about a connected attendance device.</span></span></label></section>
     <button class="btn btn-primary w-100">Create account</button>
   </form>
-  <p class="mt-3 mb-0 small">Already registered? <a href="{{ url_for('login', role=role) }}">Login</a></p>
+  <p class="mt-3 mb-0 small">Already registered? <a href="{{ url_for('registration_status') }}">Check your request status</a></p>
+  <p class="mt-2 mb-0 small">Ready to sign in? <a href="{{ url_for('login', role=role) }}">Go to login</a></p>
 </div>
 {% endblock %}

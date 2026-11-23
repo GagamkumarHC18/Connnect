@@ -1,8 +1,11 @@
+import base64
 import smtplib
 from datetime import datetime, timedelta
 from io import BytesIO
 
 import pytest
+import cv2
+import numpy as np
 from app import create_app
 from extensions import db
 from models import User
@@ -31,7 +34,6 @@ def client(app):
 def test_home_and_health(client):
     assert client.get("/").status_code == 200
     assert client.get("/health").json["status"] == "ok"
-
 
 def test_default_hr_admin_is_created_when_missing(monkeypatch):
     monkeypatch.setenv("HR_ADMIN_EMAIL", "hrdev@example.com")
@@ -82,7 +84,72 @@ def test_registration_gets_otp_and_can_verify(app, client, caplog):
     otp = otp_record.message.rsplit(": ", 1)[-1]
     verified = client.post("/verify-otp", data={"otp": otp}, follow_redirects=True)
     assert verified.status_code == 200
-    assert "Contract Worker Dashboard" in verified.get_data(as_text=True)
+    assert "pending HR review" in verified.get_data(as_text=True)
+    with app.app_context():
+        pending = User.query.filter_by(email="worker@example.com").first()
+        assert pending.approval_status == "pending"
+
+
+def test_registration_can_enroll_face_after_email_otp_without_dashboard(app, client, caplog, monkeypatch):
+    from modules.attendance import biometric_routes
+    from modules.attendance.models import FaceBiometricEnrollment
+
+    app.config["BIOMETRIC_ENCRYPTION_KEY"] = base64.urlsafe_b64encode(b"N" * 32).decode("ascii")
+    monkeypatch.setattr(biometric_routes, "extract_embedding", lambda _image: [0.125] * 128)
+    registration = client.get("/register/company_employee")
+    assert b"Biometric Registration" in registration.data
+    assert b"Register Face" in registration.data
+    assert b"Register Fingerprint / Supported Device Authentication" in registration.data
+    response = client.post("/register/company_employee", data={
+        "full_name": "Face Applicant", "email": "face-applicant@example.test",
+        "password": "StrongPass123", "confirm_password": "StrongPass123",
+        "biometric_method": "face",
+    })
+    assert response.status_code == 302 and response.headers["Location"].endswith("/verify-otp")
+    otp_record = next(r for r in reversed(caplog.records) if "DEVELOPMENT OTP" in r.message and "face-applicant@example.test" in r.message)
+    otp = otp_record.message.rsplit(": ", 1)[-1]
+    verified = client.post("/verify-otp", data={"otp": otp}, follow_redirects=True)
+    assert verified.status_code == 200
+    assert b"Set up face attendance" in verified.data
+    assert b"Company Employee Dashboard" not in verified.data
+    with client.session_transaction() as web_session:
+        pending_user_id = web_session["pending_biometric_user_id"]
+        assert "user_id" not in web_session
+
+    assert client.get("/api/biometric/status").status_code == 200
+    assert client.post("/api/biometric/face/verify", data={}).status_code == 401
+    second_user = User(full_name="Other", email="someone-else@example.test", role="company_employee", is_email_verified=True, approval_status="pending")
+    second_user.set_password("StrongPass123")
+    with app.app_context():
+        db.session.add(second_user)
+        db.session.commit()
+        other_user_id = second_user.id
+    enrolled = client.post("/api/biometric/consent", json={"consent": True})
+    assert enrolled.status_code == 201
+    submitted = client.post("/api/biometric/face/enroll", data={
+        "user_id": str(other_user_id), "image": (BytesIO(b"camera-frame"), "frame.jpg"),
+    })
+    assert submitted.status_code == 201
+    with app.app_context():
+        record = FaceBiometricEnrollment.query.filter_by(user_id=pending_user_id).one()
+        assert record.status == "pending" and record.encrypted_template.startswith("v1.")
+        assert FaceBiometricEnrollment.query.filter_by(user_id=other_user_id).count() == 0
+        hr = User(full_name="Biometric HR", email="biometric-hr@example.test", role="hr_admin", is_email_verified=True)
+        hr.set_password("StrongPass123")
+        db.session.add(hr)
+        db.session.commit()
+        hr_id = hr.id
+    with client.session_transaction() as web_session:
+        web_session.clear()
+        web_session["user_id"] = hr_id
+        web_session["role"] = "hr_admin"
+    enrollments = client.get("/api/biometric/admin/enrollments")
+    target = next(item for item in enrollments.json["enrollments"] if item["user_id"] == pending_user_id)
+    approved = client.patch(f"/api/biometric/admin/enrollments/{target['id']}", json={"decision": "approved"})
+    assert approved.status_code == 200
+    with app.app_context():
+        assert FaceBiometricEnrollment.query.filter_by(user_id=pending_user_id).one().status == "approved"
+        assert db.session.get(User, pending_user_id).approval_status == "pending"
 
 
 def test_verify_otp_page_has_no_hidden_token_and_accepts_post_without_csrf(app, client, caplog):
@@ -103,7 +170,10 @@ def test_verify_otp_page_has_no_hidden_token_and_accepts_post_without_csrf(app, 
 
     verified = client.post("/verify-otp", data={"otp": otp}, follow_redirects=True)
     assert verified.status_code == 200
-    assert "Contract Worker Dashboard" in verified.get_data(as_text=True)
+    assert "pending HR review" in verified.get_data(as_text=True)
+    with app.app_context():
+        pending = User.query.filter_by(email="otpuser@example.com").first()
+        assert pending.approval_status == "pending"
 
 
 def test_stale_contract_worker_session_does_not_leak_into_company_employee_flow(app, client):
@@ -579,18 +649,27 @@ def test_profile_photo_upload_and_invalid_file_rejection(app, client):
     }, follow_redirects=True)
     assert login.status_code == 200
 
+    image_ok, image_bytes = cv2.imencode(".png", np.zeros((64, 64, 3), dtype=np.uint8))
+    assert image_ok
     valid_upload = client.post("/profile", data={
         "full_name": "Photo User",
         "phone": "7778889999",
-        "profile_photo": (BytesIO(b"fakepngcontent"), "avatar.png"),
+        "profile_photo": (BytesIO(image_bytes.tobytes()), "avatar.png"),
     }, follow_redirects=True)
     assert valid_upload.status_code == 200
     assert "Profile updated successfully." in valid_upload.get_data(as_text=True)
 
     with app.app_context():
         user = User.query.filter_by(email="photo@example.com").first()
-        assert user.profile_photo.endswith(".png")
-        assert user.employee_id.startswith("CON-")
+        assert user.profile_photo.endswith(".jpg")
+        assert user.employee_id is None
+
+    fake_image = client.post("/profile", data={
+        "full_name": "Photo User",
+        "phone": "7778889999",
+        "profile_photo": (BytesIO(b"not a real image"), "fake.png"),
+    }, follow_redirects=True)
+    assert "Choose a valid JPG, JPEG, PNG, or WEBP image." in fake_image.get_data(as_text=True)
 
     invalid_upload = client.post("/profile", data={
         "full_name": "Photo User",
@@ -601,7 +680,7 @@ def test_profile_photo_upload_and_invalid_file_rejection(app, client):
     assert "Only JPG, JPEG, PNG, and WEBP files are allowed." in invalid_upload.get_data(as_text=True)
 
 
-def test_employee_id_generation_and_hr_designation_permissions(app, client):
+def test_employee_id_is_not_generated_and_hr_designation_permissions(app, client):
     with app.app_context():
         employee = User(full_name="Designation Employee", email="designation@example.com",
                         role="company_employee", is_email_verified=True, is_active=True)
@@ -617,7 +696,7 @@ def test_employee_id_generation_and_hr_designation_permissions(app, client):
     }, follow_redirects=True)
     assert employee_login.status_code == 200
     profile_page = client.get("/profile")
-    assert "CON-" in profile_page.get_data(as_text=True)
+    assert "Not provided" in profile_page.get_data(as_text=True)
 
     hr_login = client.post("/login/hr_admin", data={
         "email": "manager@example.com", "password": "StrongPass123"
@@ -637,7 +716,7 @@ def test_employee_id_generation_and_hr_designation_permissions(app, client):
     with app.app_context():
         employee = User.query.filter_by(email="designation@example.com").first()
         assert employee.job_title == "Senior Analyst"
-        assert employee.employee_id.startswith("CON-")
+        assert employee.employee_id is None
 
 
 def test_registration_rejects_weak_password(client):

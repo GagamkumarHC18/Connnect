@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Biometric Options | CONNECT{% endblock %}
+{% block content %}
+<div class="settings-panel"><a href="{{ url_for('settings.home') }}" class="small">&larr; Back to Settings</a><div class="eyebrow mt-3">BIOMETRIC OPTIONS</div><h1 class="h2 fw-bold">Available options</h1>
+  {% if user.role != 'hr_admin' %}<div class="card border-0 shadow-sm mb-3"><div class="card-body"><h2 class="h5">Face</h2><p class="mb-0">Face registration and its HR review are available on your Attendance page. Registration requires your clear consent.</p></div></div>{% endif %}
+  <div class="card border-0 shadow-sm mb-3"><div class="card-body"><h2 class="h5">Fingerprint</h2>{% if user.role == 'hr_admin' %}<p class="mb-1">Fingerprint attendance is not enabled for HR accounts.</p>{% elif fingerprint_demo %}<p class="mb-1">A demo code is saved for your account.</p>{% else %}<p class="mb-1">No demo code is set.</p>{% endif %}<div class="alert alert-warning mb-0"><strong>Demo only.</strong> CONNECT has not captured a fingerprint. No fingerprint reader is connected.</div></div></div>
+  <div class="card border-0 shadow-sm"><div class="card-body"><h2 class="h5">Phone or computer sign-in</h2><p class="mb-0">CONNECT uses your account password. Device-based biometric sign-in is not connected.</p></div></div>
+</div>
+{% endblock %}

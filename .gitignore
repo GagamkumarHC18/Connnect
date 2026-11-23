@@ -12,3 +12,28 @@ uploads/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Git metadata backups
+.git_backup/
+
+# Project backups
+backups/
+backup_pre_*/
+
+# Temporary folders
+git-test/
+.pytest_cache/
+
+# Local user uploads
+static/uploads/
+
+# Local gitignore backup
+.gitignore.before_github_backup
+
+# All local Python virtual environments
+.venv*/

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Verify Account | CONNECT{% endblock %}
+{% block content %}
+<div class="auth-card mx-auto">
+  <h1 class="h3 fw-bold">Verify your email</h1>
+  <p class="text-secondary">Development OTP for <strong>{{ email }}</strong> is printed in the Flask terminal. It expires in five minutes.</p>
+  <form method="post"><div class="mb-3"><label class="form-label">6-digit OTP</label><input class="form-control" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></div><button class="btn btn-primary w-100">Verify and continue</button></form>
+  <form method="post" action="{{ url_for('resend_otp') }}" class="mt-2"><button class="btn btn-outline-secondary w-100">Resend development OTP</button></form>
+</div>
+{% endblock %}
