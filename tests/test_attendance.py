@@ -54,6 +54,23 @@ def add_user(app, role, suffix="a"):
         return user.id
 
 
+def test_face_service_status_reports_missing_key_then_initializes_models(attendance_app, attendance_client, monkeypatch):
+    user_id = add_user(attendance_app, "company_employee", "face-config")
+    login_as(attendance_client, user_id, "company_employee")
+    monkeypatch.delenv("BIOMETRIC_ENCRYPTION_KEY", raising=False)
+    attendance_app.config["BIOMETRIC_ENCRYPTION_KEY"] = None
+    unavailable = attendance_client.get("/api/biometric/status")
+    assert unavailable.status_code == 200
+    assert unavailable.json["face_available"] is False
+    assert "BIOMETRIC_ENCRYPTION_KEY is missing" in unavailable.json["face_service_error"]
+
+    attendance_app.config["BIOMETRIC_ENCRYPTION_KEY"] = base64.urlsafe_b64encode(b"C" * 32).decode("ascii")
+    ready = attendance_client.get("/api/biometric/status")
+    assert ready.status_code == 200
+    assert ready.json["face_available"] is True
+    assert ready.json["face_service_error"] is None
+
+
 def login_as(client, user_id, role):
     with client.session_transaction() as web_session:
         web_session["user_id"] = user_id

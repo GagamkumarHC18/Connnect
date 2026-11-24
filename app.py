@@ -320,6 +320,7 @@ def create_app(test_config=None):
         if not encoded:
             raise ValueError("This image could not be prepared. Try another photo.")
         unique_name = f"{uuid.uuid4().hex}.jpg"
+        os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
         with open(os.path.join(app.config["UPLOAD_FOLDER"], unique_name), "wb") as photo_file:
             photo_file.write(output.tobytes())
         return unique_name

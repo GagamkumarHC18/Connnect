@@ -26,7 +26,10 @@ class BiometricConfigurationError(RuntimeError):
 def encryption_key():
     value = current_app.config.get("BIOMETRIC_ENCRYPTION_KEY") or os.getenv("BIOMETRIC_ENCRYPTION_KEY")
     if not value:
-        raise BiometricConfigurationError("BIOMETRIC_ENCRYPTION_KEY is not configured.")
+        raise BiometricConfigurationError(
+            "BIOMETRIC_ENCRYPTION_KEY is missing. Configure it as a GitHub Codespaces secret "
+            "or in the local .env file, then restart CONNECT."
+        )
     try:
         key = base64.urlsafe_b64decode(value.encode("ascii"))
     except (ValueError, UnicodeEncodeError) as exc:
@@ -36,7 +39,6 @@ def encryption_key():
     return key
 
 
-@lru_cache(maxsize=1)
 def _model_paths():
     root = current_app.root_path
     detector = current_app.config.get("FACE_DETECTOR_MODEL") or os.path.join(root, "modules", "attendance", "face_models", "face_detection_yunet_2023mar.onnx")
@@ -44,6 +46,34 @@ def _model_paths():
     if not os.path.isfile(detector) or not os.path.isfile(recognizer):
         raise BiometricConfigurationError("YuNet/SFace model files are missing.")
     return detector, recognizer
+
+
+@lru_cache(maxsize=8)
+def _initialize_models(detector_path, recognizer_path, detector_mtime, detector_size, recognizer_mtime, recognizer_size):
+    """Load both ONNX models once per model-file version to verify the service can run."""
+    del detector_mtime, detector_size, recognizer_mtime, recognizer_size
+    try:
+        cv2.FaceDetectorYN.create(detector_path, "", (320, 320), 0.85, 0.3, 5000)
+        cv2.FaceRecognizerSF.create(recognizer_path, "")
+    except (cv2.error, AttributeError, RuntimeError) as exc:
+        raise BiometricConfigurationError("OpenCV could not initialize the YuNet/SFace models.") from exc
+    return True
+
+
+def check_face_service():
+    """Validate encryption configuration and initialize the detector and recognizer."""
+    encryption_key()
+    detector, recognizer = _model_paths()
+    try:
+        detector_stat = os.stat(detector)
+        recognizer_stat = os.stat(recognizer)
+    except OSError as exc:
+        raise BiometricConfigurationError("YuNet/SFace model files cannot be read by the server.") from exc
+    _initialize_models(
+        detector, recognizer,
+        detector_stat.st_mtime_ns, detector_stat.st_size,
+        recognizer_stat.st_mtime_ns, recognizer_stat.st_size,
+    )
 
 
 def extract_embedding(image_bytes):

@@ -26,7 +26,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } else {
       label.textContent = result.face_enrollment_status === "rejected" || result.face_enrollment_status === "revoked" ? "New registration is needed" : "Not registered";
       label.className = "fw-semibold";
-      help.textContent = result.face_available ? "Register once below. HR will review it once before you can use face attendance." : "Face setup is unavailable because the server face service is not configured. Contact HR or use an HR-approved attendance device.";
+      help.textContent = result.face_available ? "Register once below. HR will review it once before you can use face attendance." : `Face setup is unavailable. ${result.face_service_error || "The server face service is not ready."} Contact your administrator to fix the server setting, or use an HR-approved attendance option.`;
       $("setup-form").classList.toggle("d-none", !result.face_available);
       $("setup-replace").classList.add("d-none");
       $("setup-consent").checked = result.face_consent_active;

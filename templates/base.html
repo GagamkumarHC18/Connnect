@@ -34,7 +34,6 @@
         <a href="{{ url_for('profile') }}"><span class="nav-glyph">&#128100;</span><span>My Profile</span></a>
         <a href="{{ url_for('employee_attendance') }}"><span class="nav-glyph">&#128197;</span><span>My Attendance</span></a>
         <a href="{{ url_for('workforce.shifts') }}"><span class="nav-glyph">&#128197;</span><span>My Shift</span></a>
-        <a href="{{ url_for('workforce.timesheets') }}"><span class="nav-glyph">&#128221;</span><span>My Timesheet</span></a>
         <a href="{{ url_for('workforce.my_salary') }}"><span class="nav-glyph">&#128176;</span><span>My Payslips</span></a>
         <span class="nav-item-disabled"><span class="nav-glyph">&#127970;</span><span>Company Information</span></span>
       {% elif session.get('role') == 'contract_worker' %}
@@ -42,7 +41,6 @@
         <a href="{{ url_for('worker_attendance') }}"><span class="nav-glyph">&#128197;</span><span>My Attendance</span></a>
         <a href="{{ url_for('worker_attendance') }}#overtime-heading"><span class="nav-glyph">&#9201;</span><span>My Overtime</span></a>
         <a href="{{ url_for('workforce.shifts') }}"><span class="nav-glyph">&#128197;</span><span>My Shift</span></a>
-        <a href="{{ url_for('workforce.timesheets') }}"><span class="nav-glyph">&#128221;</span><span>My Timesheet</span></a>
         <a href="{{ url_for('workforce.my_salary') }}"><span class="nav-glyph">&#128176;</span><span>My Payslips</span></a>
       {% endif %}
       <a href="{{ url_for('settings.home') }}"><span class="nav-glyph" aria-hidden="true">&#9881;</span><span>Settings</span></a>
@@ -64,7 +62,7 @@
 {% block content %}{% endblock %}
 </main>
 {% if session.get('user_id') %}</div></div>{% endif %}
-<footer class="connect-footer">CONNECT <span>Â·</span> Workforce Management</footer>
+<footer class="connect-footer">CONNECT <span>·</span> Workforce Management</footer>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 {% block page_scripts %}{% endblock %}

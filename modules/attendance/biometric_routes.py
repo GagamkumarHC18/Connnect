@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from extensions import db
 from models import User
 from modules.attendance.face_engine import (
-    BiometricConfigurationError, FaceInputError, compare_embeddings,
+    BiometricConfigurationError, FaceInputError, check_face_service, compare_embeddings,
     decrypt_embedding, encrypt_embedding, extract_embedding,
 )
 from modules.attendance.models import (
@@ -96,17 +96,18 @@ def biometric_status():
     user = g.biometric_user
     enrollment = FaceBiometricEnrollment.query.filter_by(user_id=user.id).first()
     credential = FingerprintDemoCredential.query.filter_by(user_id=user.id).first()
+    face_service_error = None
     try:
-        from modules.attendance.face_engine import _model_paths, encryption_key
-        _model_paths()
-        encryption_key()
+        check_face_service()
         face_available = True
-    except BiometricConfigurationError:
+    except BiometricConfigurationError as exc:
         face_available = False
+        face_service_error = str(exc)
     consent = _active_consent(user.id)
     registration_status = enrollment.status if enrollment else "not_registered"
     return jsonify({
         "face_available": face_available,
+        "face_service_error": face_service_error,
         "face_consent_active": bool(consent),
         "face_enrollment_status": enrollment.status if enrollment else None,
         "biometric_registration_status": registration_status,

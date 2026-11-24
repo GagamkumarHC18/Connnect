@@ -15,6 +15,26 @@ All automatic methods call `record_punch_for_user`, which uses the signed-in use
 
 Set `BIOMETRIC_ENCRYPTION_KEY` to URL-safe base64 for a random 32-byte key. Do not commit the key. The same key is required to decrypt stored templates; rotating it without a re-enrollment/migration plan makes existing templates unusable. `FACE_MATCH_MIN_COSINE` defaults to OpenCV Zoo's example threshold of `0.363`, which is not a CONNECT-specific accuracy result.
 
+### GitHub Codespaces setup
+
+This service uses the included YuNet and SFace ONNX files and the `opencv-contrib-python-headless` dependency already listed in the project `requirements.txt`; it does not need a separate face server. In a Codespaces terminal, install the project's dependencies with `python -m pip install -r requirements.txt`. Generate a private key with:
+
+```sh
+python -c "import base64,secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"
+```
+
+Add the generated value in GitHub under **Settings → Secrets and variables → Codespaces** as `BIOMETRIC_ENCRYPTION_KEY`, enable it for this repository, then stop and restart the Codespace. Do not add the key to the repository, `.env.example`, logs, or a committed `.env` file. For local Windows development, put the same setting in the ignored `.env` file and restart the app. Keep the key stable wherever the existing encrypted face templates are used.
+
+The `/api/biometric/status` response now reports the safe reason face service setup is unavailable. Readiness checks validate the key and initialize both ONNX models, rather than only checking that their files exist. A missing key prevents registration and face attendance; it does not create an enrollment, approve a user, or weaken other attendance methods.
+
+To confirm the Python dependency and model APIs in Codespaces:
+
+```sh
+python -c "import cv2; print(cv2.__version__, hasattr(cv2, 'FaceDetectorYN'), hasattr(cv2, 'FaceRecognizerSF'))"
+```
+
+Both API checks should print `True`. Then sign in as an employee or contract worker and verify that the biometric status endpoint reports `face_available: true` before using a compatible camera. HR review remains separate from account approval, and face punches still require the existing HR-approved enrollment and a fresh camera frame.
+
 The implementation has no liveness detection or presentation-attack detection. A photograph, screen, or injected video may match. No demographic or operational false-match evaluation has been performed. Face matching must not be treated as sole high-assurance attendance proof until independently evaluated with the actual user base, devices, and applicable legal requirements. Camera access requires a supported browser and a secure HTTPS context (localhost is permitted by browsers for development).
 
 ## Fingerprint demo

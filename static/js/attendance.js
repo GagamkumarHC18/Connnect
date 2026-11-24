@@ -68,7 +68,7 @@
     $("break-panel").classList.toggle("d-none", !biometricStatus.manual_fallback_enabled);
     $("manual-fallback-state").textContent = biometricStatus.manual_fallback_enabled ? "Manual fallback is enabled by HR" : "Manual fallback is disabled by HR";
     $("face-disabled-message").classList.toggle("d-none", biometricStatus.face_available);
-    $("face-model-status").textContent = biometricStatus.face_available ? "Face verification is available." : "Face verification is unavailable until the server is configured.";
+    $("face-model-status").textContent = biometricStatus.face_available ? "Face verification is available." : `Face verification is unavailable. ${biometricStatus.face_service_error || "The server face service is not ready."}`;
     const state = biometricStatus.biometric_registration_status || "not_registered";
     const approved = biometricStatus.attendance_verification_ready;
     $("face-enrollment-chip").textContent = approved ? "Approved - Ready" : state === "pending" ? "Waiting for HR" : state === "revoked" ? "Revoked - Re-registration needed" : state === "rejected" ? "Rejected - Re-registration needed" : "Not registered";
