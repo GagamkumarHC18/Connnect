@@ -33,6 +33,7 @@ class AttendanceRecord(db.Model):
         "AttendanceBreak", back_populates="attendance", cascade="all, delete-orphan",
         order_by="AttendanceBreak.started_at",
     )
+    user = db.relationship("User")
 
 
 class AttendanceBreak(db.Model):

@@ -925,13 +925,10 @@ def create_app(test_config=None):
             return redirect(url_for("portal_selection"))
 
         if request.method == "POST":
-            full_name = request.form.get("full_name", "").strip() or user.full_name
             phone = request.form.get("phone", "").strip() or None
             uploaded_photo = request.files.get("profile_photo")
 
-            if len(full_name) > 120:
-                flash("Enter your full name (maximum 120 characters).", "danger")
-            elif phone is not None and len(phone) > 20:
+            if phone is not None and len(phone) > 20:
                 flash("Phone number must be 20 characters or fewer.", "danger")
             elif phone and User.query.filter(User.phone == phone, User.id != user.id).first():
                 flash("This phone number is already in use by another account.", "danger")
@@ -954,7 +951,6 @@ def create_app(test_config=None):
                         default_avatar=url_for("static", filename="images/default-avatar.svg"),
                     )
 
-                user.full_name = full_name
                 user.phone = phone
                 db.session.commit()
                 flash("Profile updated successfully.", "success")

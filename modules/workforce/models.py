@@ -170,6 +170,7 @@ class Payslip(db.Model):
     net_payable = db.Column(db.Numeric(12, 2), nullable=False)
     employer_epf = db.Column(db.Numeric(12, 2), nullable=False)
     employer_esi = db.Column(db.Numeric(12, 2), nullable=False)
+    download_authorized = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     created_at = db.Column(db.DateTime, nullable=False, default=_utc_now_naive)
     run = db.relationship(PayrollRun, back_populates="payslips")
     user = db.relationship(User)

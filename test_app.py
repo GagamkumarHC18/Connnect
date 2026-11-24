@@ -524,7 +524,7 @@ def test_profile_view_and_own_update(app, client):
     assert profile.status_code == 200
     assert "Profile Owner" in profile.get_data(as_text=True)
     assert "profile@example.com" in profile.get_data(as_text=True)
-    assert "name=\"full_name\"" in profile.get_data(as_text=True)
+    assert "name=\"full_name\"" not in profile.get_data(as_text=True)
     assert "name=\"email\"" not in profile.get_data(as_text=True)
     assert "name=\"role\"" not in profile.get_data(as_text=True)
 
@@ -535,12 +535,12 @@ def test_profile_view_and_own_update(app, client):
     }, follow_redirects=True)
     assert updated.status_code == 200
     assert "Profile updated successfully." in updated.get_data(as_text=True)
-    assert "Updated Owner" in updated.get_data(as_text=True)
+    assert "Profile Owner" in updated.get_data(as_text=True)
     assert "5559876543" in updated.get_data(as_text=True)
 
     with app.app_context():
         user = User.query.filter_by(email="profile@example.com").first()
-        assert user.full_name == "Updated Owner"
+        assert user.full_name == "Profile Owner"
         assert user.phone == "5559876543"
 
 

@@ -1,4 +1,4 @@
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -152,11 +152,10 @@ def record_punch_for_user(user, method, verified=False, expected_action=None):
         try:
             from modules.workforce.models import assignment_for_day
             assignment = assignment_for_day(user.id, local_now.date())
-            shift_start = assignment.shift.start_time if assignment else time.fromisoformat(current_app.config.get("ATTENDANCE_SHIFT_START", "09:00"))
-            grace = assignment.shift.grace_minutes if assignment else int(current_app.config.get("ATTENDANCE_GRACE_MINUTES", 15))
-            scheduled = datetime.combine(local_now.date(), shift_start, tzinfo=_local_zone())
-            if local_now > scheduled + timedelta(minutes=grace):
-                record.status = "late"
+            if assignment is not None:
+                scheduled = datetime.combine(local_now.date(), assignment.shift.start_time, tzinfo=_local_zone())
+                if local_now > scheduled + timedelta(minutes=assignment.shift.grace_minutes):
+                    record.status = "late"
             db.session.add(record)
             db.session.commit()
             return record, "check_in", None

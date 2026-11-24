@@ -503,6 +503,23 @@ def payroll():
                 _audit("salary_structure_closed", "salary_structure", salary.id, salary.user_id)
                 db.session.commit()
                 flash("Salary structure end date saved.", "success")
+            elif action == "toggle_payslip_download":
+                slip = db.session.get(Payslip, request.form.get("payslip_id", type=int))
+                if slip is None:
+                    abort(404)
+                if slip.run.status != "released":
+                    raise ValueError("Payslip downloads can be authorized only after payroll is released.")
+                slip.download_authorized = request.form.get("download_authorized") == "on"
+                _audit(
+                    "payslip_download_authorization_changed", "payslip", slip.id,
+                    slip.user_id, {"authorized": slip.download_authorized},
+                )
+                db.session.commit()
+                flash(
+                    "Payslip download authorized." if slip.download_authorized
+                    else "Payslip download authorization revoked.",
+                    "success",
+                )
             elif action == "generate":
                 year = request.form.get("year", type=int)
                 month = request.form.get("month", type=int)
@@ -565,6 +582,9 @@ def payslip_pdf(payslip_id):
         abort(403)
     if slip.run.status != "released":
         abort(404)
+    if g.workforce_user.role != "hr_admin" and not slip.download_authorized:
+        flash("Payslip download is not yet authorized by HR.", "warning")
+        return redirect(url_for("workforce.my_salary"))
     try:
         from reportlab.lib.pagesizes import A4
         from reportlab.pdfgen import canvas

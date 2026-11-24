@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 import pytest
 
@@ -97,7 +97,21 @@ def test_checkout_validation_and_worked_time_uses_checkin_and_checkout(attendanc
 
 
 def test_late_status_and_overnight_checkout(attendance_app, attendance_client):
+    from modules.workforce.models import ShiftAssignment, WorkShift
+
     user_id = add_user(attendance_app, "contract_worker")
+    with attendance_app.app_context():
+        shift = WorkShift(
+            name="Late test shift", start_time=datetime.strptime("09:00", "%H:%M").time(),
+            end_time=datetime.strptime("17:00", "%H:%M").time(), grace_minutes=15,
+        )
+        db.session.add(shift)
+        db.session.flush()
+        db.session.add(ShiftAssignment(
+            user_id=user_id, shift_id=shift.id, starts_on=date(2026, 1, 12),
+            weekdays="0",
+        ))
+        db.session.commit()
     login_as(attendance_client, user_id, "contract_worker")
     clock = attendance_app.attendance_test_clock
     clock["now"] = datetime(2026, 1, 12, 3, 46, tzinfo=timezone.utc)
@@ -153,7 +167,8 @@ def test_role_attendance_page_and_dashboard_link(attendance_app, attendance_clie
     html = page.get_data(as_text=True)
     for label in ("Check in", "Check out", "Attendance history", "filter-from", "filter-to"):
         assert label in html
-    assert "Start break" in html and "End break" in html
+    assert "Start break" not in html and "End break" not in html
+    assert "clear-filters" not in html
     assert 'name="csrf-token"' in html
     resolved = attendance_client.get("/attendance")
     assert resolved.status_code == 302 and resolved.headers["Location"].endswith(path)

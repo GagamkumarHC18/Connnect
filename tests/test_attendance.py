@@ -124,6 +124,93 @@ def test_hr_can_create_and_assign_shift_and_review_workforce_pages(attendance_ap
         assert ShiftAssignment.query.filter_by(user_id=employee_id, shift_id=shift_id).count() == 1
 
 
+def test_unassigned_employee_can_check_in_without_default_shift(attendance_app, attendance_client):
+    employee_id = add_user(attendance_app, "company_employee", "no-shift")
+    attendance_app.attendance_test_clock["now"] = datetime(2026, 1, 12, 6, 0, tzinfo=timezone.utc)
+    login_as(attendance_client, employee_id, "company_employee")
+    response = attendance_client.post("/api/attendance/check-in")
+    assert response.status_code == 201
+    assert response.json["attendance"]["status"] == "present"
+
+
+def test_employee_timesheet_and_hr_overtime_render_attendance_user_data(attendance_app, attendance_client):
+    employee_id = add_user(attendance_app, "company_employee", "timesheet-record")
+    worker_id = add_user(attendance_app, "contract_worker", "overtime-record")
+    with attendance_app.app_context():
+        db.session.add_all([
+            AttendanceRecord(
+                user_id=employee_id, work_date=date(2026, 1, 10),
+                check_in_at=datetime(2026, 1, 10, 3, 0),
+                check_out_at=datetime(2026, 1, 10, 12, 0), status="present",
+            ),
+            AttendanceRecord(
+                user_id=worker_id, work_date=date(2026, 1, 10),
+                check_in_at=datetime(2026, 1, 10, 0, 0),
+                check_out_at=datetime(2026, 1, 10, 11, 0), status="present",
+            ),
+        ])
+        db.session.commit()
+
+    login_as(attendance_client, employee_id, "company_employee")
+    assert attendance_client.get("/workforce/timesheets?month=2026-01").status_code == 200
+    assert b"No attendance records" not in attendance_client.get("/workforce/timesheets?month=2026-01").data
+    login_as(attendance_client, add_user(attendance_app, "hr_admin", "overtime-review"), "hr_admin")
+    overtime = attendance_client.get("/workforce/overtime")
+    assert overtime.status_code == 200
+    assert b"contract_worker overtime-record" in overtime.data
+
+
+def test_hr_controls_owner_only_payslip_download_permission(attendance_app, attendance_client):
+    from modules.workforce.models import PayrollRun, Payslip
+
+    employee_id = add_user(attendance_app, "company_employee", "payslip-owner")
+    other_id = add_user(attendance_app, "contract_worker", "payslip-other")
+    hr_id = add_user(attendance_app, "hr_admin", "payslip-hr")
+    with attendance_app.app_context():
+        run = PayrollRun(year=2026, month=1, status="released")
+        db.session.add(run)
+        db.session.flush()
+        slip = Payslip(
+            payroll_run_id=run.id, user_id=employee_id, role="company_employee",
+            attendance_days=20, regular_minutes=9600, overtime_minutes=0,
+            basic=1000, hra=0, allowances=0, overtime_pay=0, gross=1000,
+            employee_epf=0, employee_esi=0, other_deductions=0, net_payable=1000,
+            employer_epf=0, employer_esi=0,
+        )
+        db.session.add(slip)
+        db.session.commit()
+        slip_id = slip.id
+
+    login_as(attendance_client, employee_id, "company_employee")
+    page = attendance_client.get("/workforce/salary")
+    assert b"Payslip download is not yet authorized by HR." in page.data
+    assert attendance_client.get(f"/workforce/payslips/{slip_id}.pdf").status_code == 302
+    assert attendance_client.get(f"/workforce/payslips/{slip_id + 100}.pdf").status_code == 404
+
+    login_as(attendance_client, other_id, "contract_worker")
+    assert attendance_client.get(f"/workforce/payslips/{slip_id}.pdf").status_code == 403
+
+    login_as(attendance_client, hr_id, "hr_admin")
+    granted = attendance_client.post("/workforce/payroll", data={
+        "action": "toggle_payslip_download", "payslip_id": str(slip_id),
+        "download_authorized": "on", "month": "2026-01",
+    }, follow_redirects=True)
+    assert granted.status_code == 200 and b"Download PDF" in granted.data
+
+    login_as(attendance_client, employee_id, "company_employee")
+    assert attendance_client.get(f"/workforce/payslips/{slip_id}.pdf").status_code == 200
+
+    login_as(attendance_client, hr_id, "hr_admin")
+    attendance_client.post("/workforce/payroll", data={
+        "action": "toggle_payslip_download", "payslip_id": str(slip_id),
+        "month": "2026-01",
+    })
+    login_as(attendance_client, employee_id, "company_employee")
+    revoked = attendance_client.get(f"/workforce/payslips/{slip_id}.pdf")
+    assert revoked.status_code == 302
+    assert b"Payslip download is not yet authorized by HR." in attendance_client.get("/workforce/salary").data
+
+
 @pytest.mark.parametrize("role", ["company_employee", "contract_worker"])
 def test_one_time_biometric_setup_is_available_to_worker_roles_only(attendance_app, attendance_client, role):
     person_id = add_user(attendance_app, role, "biometric-setup")
@@ -239,7 +326,21 @@ def test_break_start_end_are_validated_and_deducted_from_working_time(attendance
 
 
 def test_late_status_and_overnight_checkout(attendance_app, attendance_client):
+    from modules.workforce.models import ShiftAssignment, WorkShift
+
     user_id = add_user(attendance_app, "contract_worker")
+    with attendance_app.app_context():
+        shift = WorkShift(
+            name="Late test shift", start_time=datetime.strptime("09:00", "%H:%M").time(),
+            end_time=datetime.strptime("17:00", "%H:%M").time(), grace_minutes=15,
+        )
+        db.session.add(shift)
+        db.session.flush()
+        db.session.add(ShiftAssignment(
+            user_id=user_id, shift_id=shift.id, starts_on=date(2026, 1, 12),
+            weekdays="0",
+        ))
+        db.session.commit()
     login_as(attendance_client, user_id, "contract_worker")
     clock = attendance_app.attendance_test_clock
     clock["now"] = datetime(2026, 1, 12, 3, 46, tzinfo=timezone.utc)

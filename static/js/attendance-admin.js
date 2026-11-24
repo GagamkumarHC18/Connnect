@@ -52,13 +52,13 @@ document.addEventListener("DOMContentLoaded", () => {
       const action = document.createElement("td");
       if (entry.status === "pending") {
         ["approved", "rejected"].forEach((decision) => { const button = document.createElement("button"); button.type = "button"; button.className = `btn btn-sm ${decision === "approved" ? "btn-primary" : "btn-outline-danger"} me-1`; button.textContent = decision === "approved" ? "Approve" : "Reject"; button.addEventListener("click", async () => {
-          try { const response = await csrfFetch(`/api/biometric/admin/enrollments/${entry.id}`, { decision }); const body = await response.json(); if (!response.ok) throw new Error(body.error || "Review failed."); showMessage(`Face enrollment ${decision}.`, "success"); await loadFaceEnrollments(); }
+          try { const response = await csrfFetch(`/api/biometric/admin/enrollments/${entry.id}`, { decision }, "PATCH"); const body = await response.json(); if (!response.ok) throw new Error(body.error || "Review failed."); showMessage(`Face enrollment ${decision}.`, "success"); await loadFaceEnrollments(); }
           catch (error) { showMessage(error.message || "Review failed.", "danger"); }
         }); action.append(button); });
       } else if (entry.status === "approved") {
         const button = document.createElement("button"); button.type = "button"; button.className = "btn btn-sm btn-outline-danger"; button.textContent = "Revoke"; button.addEventListener("click", async () => {
           if (!confirm("Revoke this face registration? The person must register again and receive HR approval before using face attendance.")) return;
-          try { const response = await csrfFetch(`/api/biometric/admin/enrollments/${entry.id}`, { decision: "revoked" }); const body = await response.json(); if (!response.ok) throw new Error(body.error || "Revocation failed."); showMessage("Face registration revoked. The person must register again for approval.", "success"); await loadFaceEnrollments(); }
+          try { const response = await csrfFetch(`/api/biometric/admin/enrollments/${entry.id}`, { decision: "revoked" }, "PATCH"); const body = await response.json(); if (!response.ok) throw new Error(body.error || "Revocation failed."); showMessage("Face registration revoked. The person must register again for approval.", "success"); await loadFaceEnrollments(); }
           catch (error) { showMessage(error.message || "Revocation failed.", "danger"); }
         }); action.append(button);
       } else { action.textContent = "Reviewed"; }

@@ -10,6 +10,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const video = $("setup-camera"); video.srcObject = null; video.classList.add("d-none");
     $("setup-placeholder").classList.remove("d-none"); $("setup-camera-start").classList.remove("d-none"); $("setup-camera-stop").classList.add("d-none");
   };
+  const cameraError = (error) => {
+    if (error.name === "NotAllowedError" || error.name === "SecurityError") return "Camera access was blocked. Allow camera access for this site in your browser and device settings. Camera access requires HTTPS or localhost.";
+    if (error.name === "NotFoundError" || error.name === "DevicesNotFoundError") return "No camera was found on this device.";
+    if (error.name === "NotReadableError" || error.name === "TrackStartError") return "The camera is busy or unavailable. Close other apps using it and try again.";
+    return error.message || "Camera could not start. Check browser permissions and try again.";
+  };
   const status = async () => {
     const response = await fetch("/api/biometric/status", { credentials: "same-origin", headers: { Accept: "application/json" } });
     const result = await response.json(); if (!response.ok) throw new Error(result.error || "Could not load face registration status.");
@@ -52,10 +58,12 @@ document.addEventListener("DOMContentLoaded", () => {
   $("setup-camera-start").addEventListener("click", async () => {
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access needs a supported browser and HTTPS or localhost.");
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+      const cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+      stream = cameraStream;
       const video = $("setup-camera"); video.srcObject = stream; video.classList.remove("d-none"); $("setup-placeholder").classList.add("d-none");
+      await video.play();
       $("setup-camera-start").classList.add("d-none"); $("setup-camera-stop").classList.remove("d-none"); $("setup-submit").disabled = !$("setup-consent").checked;
-    } catch (error) { message(error.message || "Camera could not start.", "warning"); }
+    } catch (error) { if (stream) stopCamera(); message(cameraError(error), "warning"); }
   });
   $("setup-camera-stop").addEventListener("click", stopCamera);
   $("setup-submit").addEventListener("click", async () => {

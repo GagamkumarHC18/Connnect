@@ -1,4 +1,4 @@
-﻿document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", () => {
   const $ = (id) => document.getElementById(id);
   const message = $("attendance-message");
   const historyBody = $("attendance-history");
@@ -9,24 +9,21 @@
   let stream = null;
   let busy = false;
   const minutesLabel = (minutes) => `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
-  const timeLabel = (value) => value ? new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(value)) : "â€”";
+  const timeLabel = (value) => value ? new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(value)) : "—";
   const statusLabel = (value) => ({ present: "Present", late: "Late", half_day: "Half day", absent: "Absent" })[value] || value || "Not checked in";
   const showMessage = (text, kind) => { message.textContent = text; message.className = `alert alert-${kind}`; message.classList.remove("d-none"); };
   const postJson = (url, body) => fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRFToken": csrf }, body: JSON.stringify(body) });
 
   function render() {
     const today = data.today; const active = data.active; const current = active || today;
-    $("check-in-time").textContent = current ? timeLabel(current.check_in_at) : "â€”";
-    $("check-out-time").textContent = current?.check_out_at ? timeLabel(current.check_out_at) : "â€”";
+    $("check-in-time").textContent = current ? timeLabel(current.check_in_at) : "—";
+    $("check-out-time").textContent = current?.check_out_at ? timeLabel(current.check_out_at) : "—";
     $("working-time").textContent = current ? minutesLabel(current.working_minutes) : "0h 00m";
     $("break-time").textContent = current ? minutesLabel(current.break_minutes || 0) : "0h 00m";
     const badge = $("attendance-status"); badge.textContent = active?.active_break ? "On break" : active ? "Checked in" : statusLabel(today?.status);
     badge.className = `badge rounded-pill ${active ? "text-bg-success" : today?.status === "late" ? "text-bg-warning" : today ? "text-bg-primary" : "text-bg-secondary"}`;
     if (showOvertime) { $("overtime-time").textContent = minutesLabel(current?.overtime_minutes || 0); $("standard-hours").textContent = String((data.standard_daily_minutes || 480) / 60); }
     document.querySelectorAll("#manual-panel [data-action]").forEach((button) => { button.disabled = busy || (button.dataset.action === "check-in" && Boolean(today || active)) || (button.dataset.action === "check-out" && (!active || active.active_break)); });
-    $("break-state").textContent = active?.active_break ? "Your break is in progress. End it before checking out." : active ? "You are checked in. Start a break when you need one." : "Check in before starting a break. End your break before checking out.";
-    $("break-start").disabled = busy || !active || active.active_break;
-    $("break-end").disabled = busy || !active || !active.active_break;
     renderHistory();
   }
 
@@ -65,7 +62,7 @@
     if (!response.ok) throw new Error("Biometric options could not be loaded.");
     biometricStatus = await response.json();
     $("manual-panel").classList.toggle("d-none", !biometricStatus.manual_fallback_enabled);
-    $("break-panel").classList.toggle("d-none", !biometricStatus.manual_fallback_enabled);
+    $("break-panel")?.classList.toggle("d-none", !biometricStatus.manual_fallback_enabled);
     $("manual-fallback-state").textContent = biometricStatus.manual_fallback_enabled ? "Manual fallback is enabled by HR" : "Manual fallback is disabled by HR";
     $("face-disabled-message").classList.toggle("d-none", biometricStatus.face_available);
     $("face-model-status").textContent = biometricStatus.face_available ? "Face verification is available." : `Face verification is unavailable. ${biometricStatus.face_service_error || "The server face service is not ready."}`;
@@ -84,7 +81,7 @@
       $("face-camera-stop").classList.remove("d-none"); $("face-camera-start").classList.add("d-none");
       $("face-state").textContent = "Camera is active. Position one face in the frame.";
     } catch (error) {
-      const reason = error.name === "NotAllowedError" ? "Camera permission was denied. Allow camera access in your browser or use the permitted fallback." : error.name === "NotFoundError" ? "No camera was found on this device." : "Camera could not start. Check that it is not being used by another app.";
+      const reason = error.name === "NotAllowedError" || error.name === "SecurityError" ? "Camera access was blocked. Allow camera access in your browser and device settings. Camera access requires HTTPS or localhost." : error.name === "NotFoundError" || error.name === "DevicesNotFoundError" ? "No camera was found on this device." : error.name === "NotReadableError" || error.name === "TrackStartError" ? "The camera is busy or unavailable. Close other apps using it and try again." : "Camera could not start. Check browser permissions and try again.";
       throw new Error(reason);
     }
   }
@@ -130,21 +127,7 @@
     catch (error) { showMessage(error.message || "Attendance action failed.", "danger"); }
     finally { busy = false; render(); }
   }));
-  async function changeBreak(action) {
-    if (busy) return; busy = true; render();
-    try {
-      const response = await fetch(`/api/attendance/break/${action}`, { method: "POST", credentials: "same-origin", headers: { Accept: "application/json", "X-CSRFToken": csrf } });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Break update failed.");
-      showMessage(action === "start" ? "Your break has started." : "Your break has ended.", "success");
-      await loadAttendance(); await loadOvertime();
-    } catch (error) { showMessage(error.message || "Break update failed.", "danger"); }
-    finally { busy = false; render(); }
-  }
-  $("break-start").addEventListener("click", () => changeBreak("start"));
-  $("break-end").addEventListener("click", () => changeBreak("end"));
   [$("filter-from"), $("filter-to")].forEach((input) => input.addEventListener("change", renderHistory));
-  $("clear-filters").addEventListener("click", () => { $("filter-from").value = ""; $("filter-to").value = ""; renderHistory(); });
   if (showOvertime) { const now = new Date(); $("overtime-month").value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`; $("overtime-month").addEventListener("change", () => loadOvertime().catch((error) => showMessage(error.message, "danger"))); }
   Promise.all([loadAttendance(), loadBiometricStatus(), loadOvertime()]).catch((error) => showMessage(error.message || "Attendance could not be loaded.", "danger"));
   window.addEventListener("pagehide", stopCamera);

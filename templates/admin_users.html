@@ -91,7 +91,7 @@
           <td>{{ user.email }}</td>
           <td>{{ user.phone or '—' }}</td>
           <td><span class="badge text-bg-secondary">{{ role_labels.get(user.role, user.role) }}</span></td>
-          <td>{{ user.job_title or '—' }}</td>
+          <td>{% if user.role in ('company_employee','contract_worker') %}<span class="badge text-bg-secondary">{{ user.job_title or '—' }}</span> <a class="btn btn-sm btn-outline-primary ms-1" href="{{ url_for('designation_management', user_id=user.id) }}">{{ 'Edit' if user.job_title else 'Add' }}</a>{% else %}<span class="badge text-bg-secondary">{{ user.job_title or '—' }}</span>{% endif %}</td>
           <td>
             {% if user.is_active %}
               <span class="badge text-bg-success">Active</span>
