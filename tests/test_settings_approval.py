@@ -103,6 +103,10 @@ def test_registration_is_pending_without_generated_id_and_status_is_private(app,
     response = client.post("/register/company_employee", data={
         "full_name": "New Person", "email": "new@example.test", "phone": "9000000000",
         "employee_id": "COMP-7401", "password": "StrongPass123", "confirm_password": "StrongPass123",
+        "pi_phone_number": "9000000000", "pi_date_of_birth": "1990-01-01", "pi_address": "123 Street",
+        "pi_city": "City", "pi_state": "State", "pi_pincode": "123456",
+        "pan_number": "ABCDE1234F",
+        "pan_name": "New Person",
     }, follow_redirects=True)
     assert response.status_code == 200
     with app.app_context():

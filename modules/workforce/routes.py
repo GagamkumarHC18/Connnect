@@ -66,7 +66,7 @@ def _period(year, month):
 
 
 def _selected_period():
-    value = request.values.get("month", datetime.now(timezone.utc).strftime("%Y-%m"))
+    value = request.values.get("month", datetime.now(timezone.utc).astimezone(__import__("zoneinfo").ZoneInfo(current_app.config.get("ATTENDANCE_TIMEZONE","Asia/Kolkata"))).strftime("%Y-%m"))
     try:
         parsed = datetime.strptime(value, "%Y-%m")
         return parsed.year, parsed.month
@@ -340,7 +340,7 @@ def timesheets():
             "work_date": record.work_date,
             "check_in_at": record.check_in_at,
             "check_out_at": record.check_out_at,
-            "break_minutes": sum(max(0, int(((item.ended_at or record.check_out_at or datetime.now()) - item.started_at).total_seconds() // 60)) for item in record.breaks),
+            "break_minutes": sum(max(0, int(((item.ended_at or record.check_out_at or datetime.now(timezone.utc).replace(tzinfo=None)) - item.started_at).total_seconds() // 60)) for item in record.breaks),
             "working_minutes": _minutes_worked(record),
             "approved_overtime_minutes": overtime if review and review.status == "approved" else 0,
             "status": record.status,

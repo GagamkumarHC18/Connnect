@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Identity Information | CONNECT{% endblock %}
+{% block content %}
+<div class="container-fluid px-0">
+  <div class="mb-4">
+    <div class="eyebrow">IDENTITY INFORMATION</div>
+    <h1 class="h2 fw-bold">Identity Information</h1>
+    <p class="text-secondary mb-0">Manage your PAN and identity documents. Required fields are marked with <span class="text-danger">*</span>.</p>
+  </div>
+
+  {% if not ii %}
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <div class="alert alert-info">
+        <span class="nav-glyph" aria-hidden="true">&#128273;</span>
+        Identity information has not been provided yet. PAN number and PAN holder name are mandatory for all employees and contract workers.
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if not view_as_hr %}
+    <form method="post" action="{{ url_for('identity_information_save') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% else %}
+    <div class="alert alert-info mb-3">
+      <span class="nav-glyph" aria-hidden="true">&#128202;</span> Viewing {{ user.full_name }}&rsquo;s identity information as HR Admin.
+    </div>
+  {% endif %}
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-transparent border-0 py-3">
+          <h5 class="card-title mb-0">PAN Details</h5>
+        </div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">PAN Number <span class="text-danger">*</span></label>
+              {% if view_as_hr and ii %}
+                <p class="form-control-plaintext">{{ pan_number_decrypted or (ii.pan_masked or 'Not provided') }}</p>
+                <div class="form-text small text-muted">Full PAN visible to HR Admin only.</div>
+              {% elif ii and ii.pan_masked %}
+                <p class="form-control-plaintext">{{ ii.pan_masked }}</p>
+                <div class="form-text small text-muted">Masked PAN. Full PAN is visible to HR Admin only.</div>
+              {% else %}
+                <input class="form-control{% if errors and errors.pan_number %} is-invalid{% endif %}" type="text" name="pan_number" value="{{ form_data.pan_number if form_data else (ii.pan_masked if ii else '') }}" maxlength="10" required>
+                {% if errors and errors.pan_number %}<div class="invalid-feedback">{{ errors.pan_number }}</div>{% endif %}
+                <div class="form-text small">Format: ABCDE1234F</div>
+              {% endif %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">PAN Holder Name <span class="text-danger">*</span></label>
+              {% if view_as_hr and ii and ii.pan_name_encrypted %}
+                <p class="form-control-plaintext">{{ pan_name_decrypted or '[encrypted]' }}</p>
+                <div class="form-text small text-muted">PAN holder name visible to HR Admin only.</div>
+              {% elif ii and ii.pan_name_encrypted %}
+                <p class="form-control-plaintext">[encrypted]</p>
+                <div class="form-text small text-muted">PAN name is encrypted. Full name is visible to HR Admin only.</div>
+              {% else %}
+                <input class="form-control{% if errors and errors.pan_name %} is-invalid{% endif %}" type="text" name="pan_name" value="{{ form_data.pan_name if form_data else '' }}" maxlength="120" required>
+                {% if errors and errors.pan_name %}<div class="invalid-feedback">{{ errors.pan_name }}</div>{% endif %}
+                <div class="form-text small">Exactly as printed on your PAN card.</div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent border-0 py-3">
+          <h5 class="card-title mb-0">Identity Document</h5>
+        </div>
+        <div class="card-body">
+          {% if ii and ii.document_filename %}
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <span class="metric-label small text-muted d-block">Document</span>
+              <strong>{{ ii.document_original_name or ii.document_filename }}</strong>
+            </div>
+            <div class="col-md-6">
+              <span class="metric-label small text-muted d-block">Type</span>
+              <strong>{{ ii.document_content_type or 'Not specified' }}</strong>
+            </div>
+            <div class="col-md-6">
+              <span class="metric-label small text-muted d-block">Size</span>
+              <strong>{{ (ii.document_size or 0) // 1024 }} KB</strong>
+            </div>
+          </div>
+          {% if view_as_hr %}
+            <a class="btn btn-outline-primary btn-sm" href="{{ url_for('identity_document', user_id=user.id) }}">Download Document</a>
+            <form method="post" action="{{ url_for('identity_document_delete', user_id=user.id) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-outline-danger btn-sm" type="button" onclick="if(confirm('Remove this identity document?')){this.form.submit();}">Remove Document</button>
+            </form>
+          {% else %}
+            <a class="btn btn-outline-primary btn-sm" href="{{ url_for('identity_document', user_id=user.id) }}">Download Your Document</a>
+          {% endif %}
+          {% else %}
+          {% if not view_as_hr %}
+          <div class="mb-3">
+            <label class="form-label">Upload Identity Document <span class="text-danger">*</span></label>
+            <input class="form-control{% if errors and errors.identity_document %} is-invalid{% endif %}" type="file" name="identity_document" accept=".pdf,.jpg,.jpeg,.png" required>
+            {% if errors and errors.identity_document %}<div class="invalid-feedback">{{ errors.identity_document }}</div>{% endif %}
+            <div class="form-text small">Accepted formats: PDF, JPG, JPEG, PNG. Maximum size: 5 MB.</div>
+          </div>
+          {% else %}
+          <div class="mb-3">
+            <label class="form-label">Upload Identity Document</label>
+            <input class="form-control{% if errors and errors.identity_document %} is-invalid{% endif %}" type="file" name="identity_document" accept=".pdf,.jpg,.jpeg,.png">
+            {% if errors and errors.identity_document %}<div class="invalid-feedback">{{ errors.identity_document }}</div>{% endif %}
+            <div class="form-text small">Accepted formats: PDF, JPG, JPEG, PNG. Maximum size: 5 MB.</div>
+          </div>
+          {% endif %}
+          {% endif %}
+        </div>
+      </div>
+
+      {% if not view_as_hr %}
+      <div class="mt-4">
+        <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#confirmSave">Save Changes</button>
+        <a href="{{ url_for('personal_information') }}" class="btn btn-outline-secondary">Cancel</a>
+      </div>
+
+      <!-- Confirm Save Modal -->
+      <div class="modal fade" id="confirmSave" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title">Save Identity Information</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+              Your PAN and identity document will be saved securely. PAN is encrypted at rest.
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+              <button type="submit" class="btn btn-primary">Save</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% if not view_as_hr %}
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

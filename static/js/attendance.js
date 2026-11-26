@@ -8,8 +8,9 @@ document.addEventListener("DOMContentLoaded", () => {
   let biometricStatus = {};
   let stream = null;
   let busy = false;
+  let rateLimitCountdown = null;
   const minutesLabel = (minutes) => `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
-  const timeLabel = (value) => value ? new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(value)) : "—";
+  const timeLabel = (value) => value ? new Intl.DateTimeFormat(undefined, { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" }).format(new Date(value)) : "—";
   const statusLabel = (value) => ({ present: "Present", late: "Late", half_day: "Half day", absent: "Absent" })[value] || value || "Not checked in";
   const showMessage = (text, kind) => { message.textContent = text; message.className = `alert alert-${kind}`; message.classList.remove("d-none"); };
   const postJson = (url, body) => fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRFToken": csrf }, body: JSON.stringify(body) });
@@ -75,22 +76,36 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   async function startCamera() {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access requires a supported browser and a secure HTTPS or localhost connection.");
+    // Stop any existing stream first
+    if (stream) {
+      stream.getTracks().forEach((track) => track.stop());
+      stream = null;
+    }
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 960 }, height: { ideal: 720 } }, audio: false });
       const video = $("face-camera"); video.srcObject = stream; video.classList.remove("d-none"); $("face-camera-placeholder").classList.add("d-none");
       $("face-camera-stop").classList.remove("d-none"); $("face-camera-start").classList.add("d-none");
       $("face-state").textContent = "Camera is active. Position one face in the frame.";
     } catch (error) {
+      stream = null;
       const reason = error.name === "NotAllowedError" || error.name === "SecurityError" ? "Camera access was blocked. Allow camera access in your browser and device settings. Camera access requires HTTPS or localhost." : error.name === "NotFoundError" || error.name === "DevicesNotFoundError" ? "No camera was found on this device." : error.name === "NotReadableError" || error.name === "TrackStartError" ? "The camera is busy or unavailable. Close other apps using it and try again." : "Camera could not start. Check browser permissions and try again.";
       throw new Error(reason);
     }
   }
 
   function stopCamera() {
-    if (stream) stream.getTracks().forEach((track) => track.stop()); stream = null;
+    if (stream) {
+      stream.getTracks().forEach((track) => track.stop());
+      stream = null;
+    }
     const video = $("face-camera"); if (video) video.srcObject = null;
     video?.classList.add("d-none"); $("face-camera-placeholder")?.classList.remove("d-none");
     $("face-camera-stop")?.classList.add("d-none"); $("face-camera-start")?.classList.remove("d-none");
+    // Clear any rate limit countdown
+    if (rateLimitCountdown) {
+      clearInterval(rateLimitCountdown);
+      rateLimitCountdown = null;
+    }
   }
 
   async function captureFrame() {
@@ -107,8 +122,52 @@ document.addEventListener("DOMContentLoaded", () => {
     const image = await captureFrame(); const form = new FormData(); form.append("image", image, "camera-frame.jpg");
     const response = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "X-CSRFToken": csrf, Accept: "application/json" }, body: form });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || "Face attendance failed.");
+    
+    if (!response.ok) {
+      // Handle specific HTTP status codes
+      let errorMsg = result.error || "Face attendance failed.";
+      if (response.status === 401) {
+        errorMsg = "Session expired. Please log in again.";
+      } else if (response.status === 403) {
+        errorMsg = "Biometric consent or approval is required.";
+      } else if (response.status === 429) {
+        const retryAfter = result.retry_after_seconds || 300;
+        errorMsg = `Too many failed attempts. Try again in ${formatCountdown(retryAfter)}.`;
+        startRateLimitCountdown(retryAfter);
+      } else if (response.status === 500) {
+        errorMsg = "Face verification service is temporarily unavailable.";
+      } else if (response.status === 400) {
+        errorMsg = "Invalid image or face capture. Please try again.";
+      }
+      const error = new Error(errorMsg);
+      error.status = response.status;
+      error.retryAfter = result.retry_after_seconds;
+      throw error;
+    }
     return result;
+  }
+
+  function formatCountdown(seconds) {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}m ${secs.toString().padStart(2, "0")}s`;
+  }
+
+  function startRateLimitCountdown(seconds) {
+    if (rateLimitCountdown) clearInterval(rateLimitCountdown);
+    let remaining = seconds;
+    const updateMessage = () => {
+      const mins = Math.floor(remaining / 60);
+      const secs = remaining % 60;
+      showMessage(`Too many failed attempts. Try again in ${mins}m ${secs.toString().padStart(2, "0")}s.`, "warning");
+      remaining--;
+      if (remaining < 0) {
+        clearInterval(rateLimitCountdown);
+        rateLimitCountdown = null;
+      }
+    };
+    updateMessage();
+    rateLimitCountdown = setInterval(updateMessage, 1000);
   }
 
   document.querySelectorAll("[data-open-panel]").forEach((button) => button.addEventListener("click", () => { document.querySelectorAll(".method-panel").forEach((panel) => panel.classList.add("d-none")); $(button.dataset.openPanel).classList.remove("d-none"); $(button.dataset.openPanel).scrollIntoView({ behavior: "smooth", block: "start" }); }));
@@ -116,9 +175,22 @@ document.addEventListener("DOMContentLoaded", () => {
   $("face-camera-start").addEventListener("click", async () => { try { await startCamera(); } catch (error) { showMessage(error.message, "warning"); } });
   $("face-camera-stop").addEventListener("click", stopCamera);
   $("face-verify").addEventListener("click", async () => {
-    try { busy = true; const result = await postFace("/api/biometric/face/verify"); showMessage(`Face verified. ${result.action === "check_in" ? "Check-in" : "Check-out"} recorded at ${timeLabel(result.recorded_at)}.`, "success"); stopCamera(); await loadAttendance(); await loadOvertime(); }
-    catch (error) { showMessage(error.message || "Face verification failed. No attendance was recorded.", "danger"); }
-    finally { busy = false; }
+    try { 
+      busy = true; 
+      const result = await postFace("/api/biometric/face/verify"); 
+      showMessage(`Face verified. ${result.action === "check_in" ? "Check-in" : "Check-out"} recorded at ${timeLabel(result.recorded_at)}.`, "success"); 
+      await loadAttendance(); 
+      await loadOvertime(); 
+    }
+    catch (error) { 
+      const msg = error.message || "Face verification failed. No attendance was recorded.";
+      const kind = error.status === 429 ? "warning" : "danger";
+      showMessage(msg, kind); 
+    }
+    finally { 
+      busy = false; 
+      stopCamera(); 
+    }
   });
 
   document.querySelectorAll("#manual-panel [data-action]").forEach((button) => button.addEventListener("click", async () => {
@@ -132,4 +204,3 @@ document.addEventListener("DOMContentLoaded", () => {
   Promise.all([loadAttendance(), loadBiometricStatus(), loadOvertime()]).catch((error) => showMessage(error.message || "Attendance could not be loaded.", "danger"));
   window.addEventListener("pagehide", stopCamera);
 });
-

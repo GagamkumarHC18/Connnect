@@ -18,3 +18,179 @@
 .settings-panel{max-width:920px;margin:0 auto}.settings-card{height:100%;min-height:148px;padding:20px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;background:#fff;border:1px solid var(--line);border-radius:16px;text-decoration:none;color:var(--text);box-shadow:var(--shadow);transition:transform .15s ease,border-color .15s ease}.settings-card:hover,.settings-card:focus-visible{border-color:var(--lavender);transform:translateY(-2px);color:var(--text)}.settings-card strong{font-size:1rem}.settings-card>span:last-child{font-size:.84rem;color:var(--muted);line-height:1.45}.settings-icon{width:42px;height:42px;border-radius:13px;background:#EDE9FE;color:var(--violet);display:grid;place-items:center;font-size:1.2rem}.settings-choice{display:flex;gap:13px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--line);cursor:pointer}.settings-choice input{width:20px;height:20px;accent-color:var(--violet);margin-top:2px;flex:0 0 auto}.settings-choice span{display:flex;flex-direction:column;gap:3px}.settings-choice small{color:var(--muted)}
 
 html{min-height:100%;overflow-y:auto}body{min-height:100vh;min-width:0;overflow-x:hidden}.connect-sidebar{overflow-y:auto}.connect-main-column{min-height:100vh}
+
+/* Expandable sidebar sections (Attendance, Reports) */
+.sidebar-section-toggle {
+  width: 100%;
+  min-height: 43px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: transparent;
+  border: 0;
+  color: #E9E3F5;
+  font: inherit;
+  font-weight: 570;
+  font-size: .86rem;
+  text-align: left;
+  cursor: pointer;
+}
+.sidebar-section-toggle:hover, .sidebar-section-toggle:focus-visible {
+  background: #FFFFFF14;
+  color: #fff;
+}
+.sidebar-section-toggle[aria-expanded="true"] {
+  background: #7C3AED;
+  color: #fff;
+}
+.sidebar-section-toggle[aria-expanded="true"] .nav-glyph,
+.sidebar-section-toggle[aria-expanded="true"] .section-arrow {
+  color: #fff;
+}
+.section-arrow {
+  margin-left: auto;
+  font-size: .75rem;
+  line-height: 1;
+  transition: transform .2s ease;
+}
+.sidebar-section-toggle[aria-expanded="true"] .section-arrow {
+  transform: rotate(180deg);
+}
+
+/* Submenu */
+.sidebar-submenu {
+  max-height: 1000px;
+  overflow: hidden;
+  transition: max-height .25s ease;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sidebar-submenu.closed {
+  max-height: 0;
+}
+
+/* Submenu links */
+.sidebar-submenu a {
+  display: block;
+  min-height: auto;
+  padding: 7px 11px 7px 36px;
+  font-size: .82rem;
+  font-weight: 550;
+  color: #E9E3F5;
+  text-decoration: none;
+  border-radius: 0;
+}
+.sidebar-submenu a:hover {
+  background: #FFFFFF14;
+  color: #fff;
+}
+.sidebar-submenu a.active {
+  background: #7C3AED;
+  color: #fff;
+}
+
+/* Nested Reports submenu inside Attendance */
+.sidebar-submenu .nav-glyph {
+  width: 16px;
+  font-size: 0.8rem;
+}
+.reports-submenu a {
+  padding-left: 56px;
+  font-size: .8rem;
+}
+.sub-toggle {
+  padding-left: 28px;
+  font-size: .82rem;
+}
+.sub-arrow {
+  font-size: .65rem;
+}
+
+/* Personal Information progress circle */
+.progress-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  width: 120px;
+  height: 120px;
+}
+.progress-ring {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.progress-ring__circle-bg {
+  fill: none;
+  stroke: #E7E1F2;
+  stroke-width: 8;
+}
+.progress-ring__circle {
+  fill: none;
+  stroke: #7C3AED;
+  stroke-width: 8;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.4s ease;
+}
+.progress-circle__label {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+.progress-circle__pct {
+  display: block;
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #24134D;
+}
+.progress-circle__text {
+  display: block;
+  font-size: .7rem;
+  color: #64748B;
+}
+
+.completion-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.completion-item {
+  font-size: .86rem;
+}
+
+/* Personal information form text-muted links */
+.personal-info-view .text-muted {
+  pointer-events: none;
+  cursor: default;
+}
+
+/* Tabler outline sidebar icons */
+.nav-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  opacity: .92;
+}
+.nav-glyph .ti {
+  font-size: 20px;
+  stroke-width: 1.8;
+  font-style: normal;
+  line-height: 1;
+}
+.sidebar-submenu .nav-glyph .ti {
+  font-size: 16px;
+}
+.section-arrow .ti {
+  font-size: 14px;
+}
+.sidebar-nav a.active .nav-glyph,
+.sidebar-section-toggle[aria-expanded="true"] .nav-glyph {
+  color: #FFFFFF;
+  opacity: 1;
+}

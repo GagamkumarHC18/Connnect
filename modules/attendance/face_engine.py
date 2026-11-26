@@ -7,6 +7,7 @@ The persistent biometric reference is an AES-GCM encrypted SFace embedding.
 import base64
 import json
 import os
+import threading
 from functools import lru_cache
 
 import cv2
@@ -48,32 +49,40 @@ def _model_paths():
     return detector, recognizer
 
 
-@lru_cache(maxsize=8)
-def _initialize_models(detector_path, recognizer_path, detector_mtime, detector_size, recognizer_mtime, recognizer_size):
-    """Load both ONNX models once per model-file version to verify the service can run."""
-    del detector_mtime, detector_size, recognizer_mtime, recognizer_size
-    try:
-        cv2.FaceDetectorYN.create(detector_path, "", (320, 320), 0.85, 0.3, 5000)
-        cv2.FaceRecognizerSF.create(recognizer_path, "")
-    except (cv2.error, AttributeError, RuntimeError) as exc:
-        raise BiometricConfigurationError("OpenCV could not initialize the YuNet/SFace models.") from exc
-    return True
+# Thread-safe model instance caching
+_model_instances = {"detector": None, "recognizer": None}
+_model_init_lock = threading.Lock()
+_model_initialized = False
+# Lock for concurrent inference on shared model instances
+_inference_lock = threading.Lock()
+
+
+def _initialize_models_once():
+    """Thread-safe lazy initialization of YuNet detector and SFace recognizer."""
+    global _model_initialized
+    if _model_initialized:
+        return
+    
+    with _model_init_lock:
+        if _model_initialized:
+            return
+        
+        detector_path, recognizer_path = _model_paths()
+        try:
+            detector = cv2.FaceDetectorYN.create(detector_path, "", (320, 320), 0.85, 0.3, 5000)
+            recognizer = cv2.FaceRecognizerSF.create(recognizer_path, "")
+        except (cv2.error, AttributeError, RuntimeError) as exc:
+            raise BiometricConfigurationError("OpenCV could not initialize the YuNet/SFace models.") from exc
+        
+        _model_instances["detector"] = detector
+        _model_instances["recognizer"] = recognizer
+        _model_initialized = True
 
 
 def check_face_service():
     """Validate encryption configuration and initialize the detector and recognizer."""
     encryption_key()
-    detector, recognizer = _model_paths()
-    try:
-        detector_stat = os.stat(detector)
-        recognizer_stat = os.stat(recognizer)
-    except OSError as exc:
-        raise BiometricConfigurationError("YuNet/SFace model files cannot be read by the server.") from exc
-    _initialize_models(
-        detector, recognizer,
-        detector_stat.st_mtime_ns, detector_stat.st_size,
-        recognizer_stat.st_mtime_ns, recognizer_stat.st_size,
-    )
+    _initialize_models_once()
 
 
 def extract_embedding(image_bytes):
@@ -88,21 +97,28 @@ def extract_embedding(image_bytes):
     height, width = image.shape[:2]
     if width < 160 or height < 160 or width * height > 16_000_000:
         raise FaceInputError("Camera image dimensions are outside the supported range.")
-    detector_model, recognizer_model = _model_paths()
-    try:
-        detector = cv2.FaceDetectorYN.create(detector_model, "", (320, 320), 0.85, 0.3, 5000)
-        detector.setInputSize((width, height))
-        _, faces = detector.detect(image)
-    except cv2.error as exc:
-        raise BiometricConfigurationError("YuNet could not load or process the supplied image.") from exc
-    if faces is None or len(faces) != 1:
-        raise FaceInputError("Show exactly one clear face to the camera and try again.")
-    try:
-        recognizer = cv2.FaceRecognizerSF.create(recognizer_model, "")
-        aligned = recognizer.alignCrop(image, faces[0])
-        embedding = recognizer.feature(aligned).astype(np.float32).reshape(-1)
-    except cv2.error as exc:
-        raise BiometricConfigurationError("SFace could not load or process the supplied image.") from exc
+    
+    _initialize_models_once()
+    detector = _model_instances["detector"]
+    recognizer = _model_instances["recognizer"]
+    
+    if detector is None or recognizer is None:
+        raise BiometricConfigurationError("Face models not initialized.")
+    
+    # Protect YuNet detector and SFace recognizer from concurrent access
+    with _inference_lock:
+        try:
+            detector.setInputSize((width, height))
+            _, faces = detector.detect(image)
+        except cv2.error as exc:
+            raise BiometricConfigurationError("YuNet could not process the supplied image.") from exc
+        if faces is None or len(faces) != 1:
+            raise FaceInputError("Show exactly one clear face to the camera and try again.")
+        try:
+            aligned = recognizer.alignCrop(image, faces[0])
+            embedding = recognizer.feature(aligned).astype(np.float32).reshape(-1)
+        except cv2.error as exc:
+            raise BiometricConfigurationError("SFace could not process the supplied image.") from exc
     if embedding.size == 0 or not np.isfinite(embedding).all():
         raise FaceInputError("The face could not be processed. Try again in better lighting.")
     return embedding.tolist()
@@ -130,12 +146,18 @@ def decrypt_embedding(value):
 
 
 def compare_embeddings(reference, probe):
-    detector_model, recognizer_model = _model_paths()
-    del detector_model
-    recognizer = cv2.FaceRecognizerSF.create(recognizer_model, "")
+    _initialize_models_once()
+    recognizer = _model_instances["recognizer"]
+    
+    if recognizer is None:
+        raise BiometricConfigurationError("Face recognizer not initialized.")
+    
     probe_vector = np.asarray(probe, dtype=np.float32).reshape(1, -1)
     if reference.shape != probe_vector.shape:
         raise BiometricConfigurationError("Face templates use incompatible model dimensions.")
-    score = float(recognizer.match(reference, probe_vector, cv2.FaceRecognizerSF_FR_COSINE))
+    
+    # Protect SFace recognizer from concurrent access
+    with _inference_lock:
+        score = float(recognizer.match(reference, probe_vector, cv2.FaceRecognizerSF_FR_COSINE))
     threshold = float(current_app.config.get("FACE_MATCH_MIN_COSINE", 0.363))
     return score, score >= threshold

@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+{% block title %}Education Information | CONNECT{% endblock %}
+{% block content %}
+<div class="container-fluid px-0">
+  <div class="mb-4">
+    <div class="eyebrow">EDUCATION INFORMATION</div>
+    <h1 class="h2 fw-bold">Education Information</h1>
+    <p class="text-secondary mb-0">Manage your education records. Required fields are marked with <span class="text-danger">*</span>.</p>
+  </div>
+
+  <!-- Completion Progress Circle -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <div class="d-flex align-items-center gap-4">
+        <div class="progress-circle" style="--pct: {{ '100' if education_complete else '0' }};">
+          <svg class="progress-ring" width="120" height="120">
+            <circle class="progress-ring__circle-bg" cx="60" cy="60" r="50"></circle>
+            <circle class="progress-ring__circle" cx="60" cy="60" r="50"></circle>
+          </svg>
+          <div class="progress-circle__label">
+            <span class="progress-circle__pct">{{ '100' if education_complete else '0' }}%</span>
+            <span class="progress-circle__text">Complete</span>
+          </div>
+        </div>
+        <div>
+          <h3 class="h5 mb-1">Section Completion</h3>
+          <div class="completion-list">
+            <div class="completion-item d-flex justify-content-between mb-2">
+              <span>Personal Information</span>
+              <span class="badge text-bg-secondary">Coming Soon</span>
+            </div>
+            <div class="completion-item d-flex justify-content-between mb-2">
+              <span>Identity Information</span>
+              <span class="badge text-bg-secondary">Coming Soon</span>
+            </div>
+            <div class="completion-item d-flex justify-content-between mb-2">
+              <span>Education Information</span>
+              <span class="badge {% if education_complete %}text-bg-success{% else %}text-bg-warning text-dark{% endif %}">{{ 'Complete' if education_complete else 'In Progress' }}</span>
+            </div>
+            <div class="completion-item d-flex justify-content-between mb-2">
+              <span>Experience Information</span>
+              <span class="badge {% if experience_complete %}text-bg-success{% else %}text-bg-warning text-dark{% endif %}">{{ 'Complete' if experience_complete else 'In Progress' }}</span>
+            </div>
+            <div class="completion-item d-flex justify-content-between mb-2">
+              <span>Bank Information</span>
+              <span class="badge {% if bank_complete %}text-bg-success{% else %}text-bg-warning text-dark{% endif %}">{{ 'Complete' if bank_complete else 'In Progress' }}</span>
+            </div>
+          </div>
+          <p class="small text-secondary mt-2">A record is complete when all required fields are filled. Optional certificate upload does not affect completion.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if view_as_hr %}
+    <div class="alert alert-info mb-3">
+      <span class="nav-glyph" aria-hidden="true">&#128202;</span> Viewing {{ user.full_name }}&rsquo;s education records as HR Admin.
+    </div>
+  {% endif %}
+
+  <!-- Education Records -->
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-transparent border-0 py-3 d-flex justify-content-between align-items-center">
+          <h5 class="card-title mb-0">Education Records</h5>
+          {% if not view_as_hr %}
+          <button class="btn btn-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#addEducationModal">+ Add Record</button>
+          {% endif %}
+        </div>
+        <div class="card-body">
+          {% if not records %}
+            <div class="text-center py-4">
+              <span class="nav-glyph" aria-hidden="true" style="font-size: 2rem;">&#128187;</span>
+              <p class="mt-2 text-secondary">No education records found.</p>
+              {% if not view_as_hr %}
+              <p class="small text-muted">Add your first education record to get started.</p>
+              {% endif %}
+            </div>
+          {% else %}
+            <div class="table-responsive">
+              <table class="table align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th>Qualification</th>
+                    <th>Course / Degree</th>
+                    <th>Institution</th>
+                    <th>University / Board</th>
+                    <th>Year</th>
+                    <th>Grade</th>
+                    <th class="text-center">Certificate</th>
+                    <th class="text-center">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for r in records %}
+                  <tr>
+                    <td>{{ r.qualification or '—' }}</td>
+                    <td>{{ r.course_or_degree or '—' }}</td>
+                    <td>{{ r.institution_name or '—' }}</td>
+                    <td>{{ r.university_or_board or '—' }}</td>
+                    <td>{{ r.year_of_passing or '—' }}</td>
+                    <td>{{ r.grade_percentage_cgpa or '—' }}</td>
+                    <td class="text-center">
+                      {% if r.certificate_filename %}
+                        {% if not view_as_hr %}
+                        <a href="{{ url_for('education_document', user_id=user.id, record_id=r.id) }}" class="btn btn-outline-primary btn-sm">{{ r.certificate_original_name or r.certificate_filename }}</a>
+                        {% else %}
+                        <a href="{{ url_for('education_document', user_id=user.id, record_id=r.id) }}" class="btn btn-outline-primary btn-sm">{{ r.certificate_original_name or r.certificate_filename }}</a>
+                        {% endif %}
+                      {% else %}
+                        <span class="text-muted small">—</span>
+                      {% endif %}
+                    </td>
+                    <td class="text-center">
+                      {% if not view_as_hr %}
+                        <button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#editEducationModal{{ r.id }}">Edit</button>
+                        <form method="post" action="{{ url_for('education_information_delete', record_id=r.id) }}" class="d-inline" onsubmit="return confirm('Delete this education record?');">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <button class="btn btn-outline-danger btn-sm" type="submit">Delete</button>
+                        </form>
+                      {% else %}
+                        <span class="text-muted small">HR view</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+          <h6 class="text-muted small text-uppercase mb-3">Status</h6>
+          <div class="mb-3">
+            <span class="metric-label small text-muted d-block">Education Status</span>
+            <strong class="{% if education_complete %}text-success{% else %}text-warning{% endif %}">
+              {% if education_complete %}Complete{% else %}In Progress{% endif %}
+            </strong>
+          </div>
+          <div class="mb-3">
+            <span class="metric-label small text-muted d-block">Total Records</span>
+            <strong>{{ records | length }}</strong>
+          </div>
+          <div>
+            <span class="metric-label small text-muted d-block">Complete Records</span>
+            <strong>{{ records | selectattr('is_complete') | list | length }}</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if not view_as_hr %}
+  <!-- Add Education Modal -->
+  <div class="modal fade" id="addEducationModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content">
+        <form method="post" action="{{ url_for('education_information_save') }}" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="modal-header">
+            <h5 class="modal-title">Add Education Record</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label">Qualification <span class="text-danger">*</span></label>
+                <input class="form-control{% if errors and errors.qualification %} is-invalid{% endif %}" type="text" name="qualification" value="{{ form_data.qualification if form_data else '' }}" maxlength="120" required>
+                {% if errors and errors.qualification %}<div class="invalid-feedback">{{ errors.qualification }}</div>{% endif %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Course / Degree <span class="text-danger">*</span></label>
+                <input class="form-control{% if errors and errors.course_or_degree %} is-invalid{% endif %}" type="text" name="course_or_degree" value="{{ form_data.course_or_degree if form_data else '' }}" maxlength="120" required>
+                {% if errors and errors.course_or_degree %}<div class="invalid-feedback">{{ errors.course_or_degree }}</div>{% endif %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Institution Name <span class="text-danger">*</span></label>
+                <input class="form-control{% if errors and errors.institution_name %} is-invalid{% endif %}" type="text" name="institution_name" value="{{ form_data.institution_name if form_data else '' }}" maxlength="200" required>
+                {% if errors and errors.institution_name %}<div class="invalid-feedback">{{ errors.institution_name }}</div>{% endif %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">University / Board <span class="text-danger">*</span></label>
+                <input class="form-control{% if errors and errors.university_or_board %} is-invalid{% endif %}" type="text" name="university_or_board" value="{{ form_data.university_or_board if form_data else '' }}" maxlength="200" required>
+                {% if errors and errors.university_or_board %}<div class="invalid-feedback">{{ errors.university_or_board }}</div>{% endif %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Specialization</label>
+                <input class="form-control" type="text" name="specialization" value="{{ form_data.specialization if form_data else '' }}" maxlength="120">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Year of Passing <span class="text-danger">*</span></label>
+                <input class="form-control{% if errors and errors.year_of_passing %} is-invalid{% endif %}" type="number" name="year_of_passing" value="{{ form_data.year_of_passing if form_data else '' }}" min="1900" max="2100" required>
+                {% if errors and errors.year_of_passing %}<div class="invalid-feedback">{{ errors.year_of_passing }}</div>{% endif %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Grade / Percentage / CGPA <span class="text-danger">*</span></label>
+                <input class="form-control{% if errors and errors.grade_percentage_cgpa %} is-invalid{% endif %}" type="text" name="grade_percentage_cgpa" value="{{ form_data.grade_percentage_cgpa if form_data else '' }}" maxlength="50" required>
+                {% if errors and errors.grade_percentage_cgpa %}<div class="invalid-feedback">{{ errors.grade_percentage_cgpa }}</div>{% endif %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Certificate Document</label>
+                <input class="form-control{% if errors and errors.certificate_document %} is-invalid{% endif %}" type="file" name="certificate_document" accept=".pdf,.jpg,.jpeg,.png">
+                {% if errors and errors.certificate_document %}<div class="invalid-feedback">{{ errors.certificate_document }}</div>{% endif %}
+                <div class="form-text small">Accepted formats: PDF, JPG, JPEG, PNG. Maximum size: 5 MB.</div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Record</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Education Modals -->
+  {% for r in records %}
+  <div class="modal fade" id="editEducationModal{{ r.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content">
+        <form method="post" action="{{ url_for('education_information_edit', record_id=r.id) }}" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="modal-header">
+            <h5 class="modal-title">Edit Education Record</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label">Qualification <span class="text-danger">*</span></label>
+                <input class="form-control" type="text" name="qualification" value="{{ r.qualification or '' }}" maxlength="120" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Course / Degree <span class="text-danger">*</span></label>
+                <input class="form-control" type="text" name="course_or_degree" value="{{ r.course_or_degree or '' }}" maxlength="120" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Institution Name <span class="text-danger">*</span></label>
+                <input class="form-control" type="text" name="institution_name" value="{{ r.institution_name or '' }}" maxlength="200" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">University / Board <span class="text-danger">*</span></label>
+                <input class="form-control" type="text" name="university_or_board" value="{{ r.university_or_board or '' }}" maxlength="200" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Specialization</label>
+                <input class="form-control" type="text" name="specialization" value="{{ r.specialization or '' }}" maxlength="120">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Year of Passing <span class="text-danger">*</span></label>
+                <input class="form-control" type="number" name="year_of_passing" value="{{ r.year_of_passing or '' }}" min="1900" max="2100" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Grade / Percentage / CGPA <span class="text-danger">*</span></label>
+                <input class="form-control" type="text" name="grade_percentage_cgpa" value="{{ r.grade_percentage_cgpa or '' }}" maxlength="50" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Certificate Document (replace)</label>
+                <input class="form-control" type="file" name="certificate_document" accept=".pdf,.jpg,.jpeg,.png">
+                <div class="form-text small">Current: {{ r.certificate_original_name or r.certificate_filename or 'None' }}</div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary">Update Record</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+  {% endif %}
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  // Auto-open edit modal if edit_id is in URL
+  const urlParams = new URLSearchParams(window.location.search);
+  const editId = urlParams.get('edit');
+  if (editId) {
+    const modal = document.getElementById('editEducationModal' + editId);
+    if (modal) bootstrap.Modal.getOrCreateInstance(modal).show();
+  }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Daily Attendance Report | CONNECT{% endblock %}
+{% block content %}
+<div class="settings-panel"><a href="{{ url_for('reports.index') }}" class="small">&larr; Back to Reports</a><div class="eyebrow mt-3">DAILY ATTENDANCE REPORT</div><h1 class="h2 fw-bold">Daily Report</h1><p class="text-secondary">Bengaluru (Asia/Kolkata) date. P = Present, A = Absent, W = Weekly Off, H = Company Holiday, U = Not Scheduled.</p>
+  <div class="card border-0 shadow-sm mb-3"><div class="card-body d-flex flex-wrap align-items-end gap-3">
+    <form method="get" class="d-flex gap-2 align-items-end flex-wrap"><label class="form-label small mb-0">Date<input class="form-control" type="date" name="date" value="{{ date_str }}" required></label><button class="btn btn-primary">View</button></form>
+    <div class="d-flex gap-2"><a class="btn btn-outline-success" href="{{ url_for('reports.export_csv', report='daily', date=date_str) }}">CSV</a><a class="btn btn-outline-info" href="{{ url_for('reports.export_xlsx', report='daily', date=date_str) }}">Excel</a><a class="btn btn-outline-danger" href="{{ url_for('reports.export_pdf', report='daily', date=date_str) }}">PDF</a></div>
+  </div></div>
+  <div id="daily-message" class="alert d-none" role="status"></div>
+  <div class="card border-0 shadow-sm"><div class="card-body"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Name</th><th>Employee ID</th><th>Role</th><th>Code</th><th>Meaning</th><th>Schedule</th><th>Check-in (IST)</th><th>Check-out (IST)</th><th>Working</th><th>Late</th></tr></thead><tbody id="daily-rows"><tr><td colspan="10" class="text-secondary py-4">Loading…</td></tr></tbody></table></div></div></div>
+  <div class="card border-0 shadow-sm mt-3"><div class="card-body"><h6 class="mb-2">Totals</h6><div class="d-flex gap-3" id="daily-totals"><span class="badge text-bg-success">P <span id="tot-P">0</span></span><span class="badge text-bg-danger">A <span id="tot-A">0</span></span><span class="badge text-bg-secondary">W <span id="tot-W">0</span></span><span class="badge text-bg-dark">H <span id="tot-H">0</span></span><span class="badge text-bg-light text-dark">O <span id="tot-O">0</span></span><span class="badge text-bg-light text-dark">U <span id="tot-U">0</span></span></div></div></div>
+{% endblock %}
+{% block page_scripts %}
+<script>
+const CODE_LABELS = {{ code_labels|tojson }};
+const dateValue = "{{ date_str }}";
+async function loadDaily() {
+  const message = document.getElementById('daily-message');
+  const tbody = document.getElementById('daily-rows');
+  try {
+    const res = await fetch(`/reports/api/daily?date=${dateValue}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    if (!res.ok) { const b = await res.json(); throw new Error(b.error || 'Report could not be loaded.'); }
+    const data = await res.json();
+    tbody.innerHTML = '';
+    const totals = { P: 0, A: 0, W: 0, O: 0, H: 0, U: 0 };
+    (data.people || []).forEach((p) => {
+      const tr = document.createElement('tr');
+      const late = p.is_late ? 'Yes' : 'No';
+      if (p.code === 'P') totals.P++; else if (p.code === 'A') totals.A++; else if (p.code === 'W') totals.W++; else if (p.code === 'H') totals.H++; else if (p.code === 'O') totals.O++; else totals.U++;
+      const codeBadge = p.code === 'H' ? 'text-bg-dark' : p.code === 'W' ? 'text-bg-secondary' : p.code === 'A' ? 'text-bg-danger' : p.code === 'P' ? 'text-bg-success' : 'text-bg-light text-dark';
+      tr.innerHTML = `<td>${p.full_name}</td><td>${p.employee_id || '—'}</td><td>${p.role === 'contract_worker' ? 'Contract Worker' : 'Company Employee'}</td><td><span class="badge ${codeBadge}">${p.code}</span></td><td>${CODE_LABELS[p.code] || p.code}</td><td>${p.schedule_label}</td><td>${p.check_in_local}</td><td>${p.check_out_local}</td><td>${p.working_minutes}m</td><td>${late}</td>`;
+      tbody.appendChild(tr);
+    });
+    ['P','A','W','O','H','U'].forEach((c) => { document.getElementById('tot-' + c).textContent = totals[c]; });
+    document.getElementById('daily-totals').classList.remove('d-none');
+  } catch (error) { message.textContent = error.message; message.className = 'alert alert-danger'; message.classList.remove('d-none'); }
+}
+loadDaily();
+</script>
+{% endblock %}

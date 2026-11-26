@@ -1,6 +1,7 @@
 import base64
 import smtplib
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from io import BytesIO
 
 import pytest
@@ -75,6 +76,14 @@ def test_registration_gets_otp_and_can_verify(app, client, caplog):
         "phone": "9000000001",
         "password": "StrongPass123",
         "confirm_password": "StrongPass123",
+        "pi_phone_number": "+919000000001",
+        "pi_date_of_birth": "1990-05-15",
+        "pi_address": "123 Main Street",
+        "pi_city": "Bengaluru",
+        "pi_state": "Karnataka",
+        "pi_pincode": "560001",
+        "pan_number": "ABCDE1234F",
+        "pan_name": "Test Worker",
     }, follow_redirects=True)
     assert response.status_code == 200
     assert "Verify your email" in response.get_data(as_text=True)
@@ -104,6 +113,14 @@ def test_registration_can_enroll_face_after_email_otp_without_dashboard(app, cli
         "full_name": "Face Applicant", "email": "face-applicant@example.test",
         "password": "StrongPass123", "confirm_password": "StrongPass123",
         "biometric_method": "face",
+        "pi_phone_number": "+919000000002",
+        "pi_date_of_birth": "1990-06-20",
+        "pi_address": "456 Office Road",
+        "pi_city": "Mumbai",
+        "pi_state": "Maharashtra",
+        "pi_pincode": "400001",
+        "pan_number": "ABCDE1234F",
+        "pan_name": "Face Applicant",
     })
     assert response.status_code == 302 and response.headers["Location"].endswith("/verify-otp")
     otp_record = next(r for r in reversed(caplog.records) if "DEVELOPMENT OTP" in r.message and "face-applicant@example.test" in r.message)
@@ -159,6 +176,14 @@ def test_verify_otp_page_has_no_hidden_token_and_accepts_post_without_csrf(app, 
         "phone": "9000000002",
         "password": "StrongPass123",
         "confirm_password": "StrongPass123",
+        "pi_phone_number": "+919000000003",
+        "pi_date_of_birth": "1988-07-25",
+        "pi_address": "789 Test Street",
+        "pi_city": "Delhi",
+        "pi_state": "Delhi",
+        "pi_pincode": "110001",
+        "pan_number": "ABCDE1234F",
+        "pan_name": "OTP User",
     }, follow_redirects=True)
 
     otp_record = next(r for r in caplog.records if "DEVELOPMENT OTP" in r.message)
@@ -757,3 +782,57 @@ def test_hr_admin_can_view_user_management_and_other_roles_are_blocked(app, clie
 
     denied = client.get("/admin")
     assert denied.status_code == 403
+
+
+def _ist_filter(app):
+    return app.jinja_env.filters["ist"]
+
+
+def test_ist_default_timezone_is_asia_kolkata(app):
+    assert app.config["ATTENDANCE_TIMEZONE"] == "Asia/Kolkata"
+    filt = _ist_filter(app)
+    assert filt(datetime(2026, 1, 12, 3, 30)) == "2026-01-12 09:00"
+
+
+def test_ist_environment_timezone_override_still_works():
+    app = create_app({
+        "TESTING": True,
+        "SECRET_KEY": "ist-override-secret",
+        "SQLALCHEMY_DATABASE_URI": "sqlite://",
+        "SQLALCHEMY_TRACK_MODIFICATIONS": False,
+        "ATTENDANCE_TIMEZONE": "UTC",
+    })
+    assert app.config["ATTENDANCE_TIMEZONE"] == "UTC"
+
+
+def test_ist_naive_utc_converts_correctly(app):
+    filt = _ist_filter(app)
+    assert filt(datetime(2026, 1, 12, 3, 30)) == "2026-01-12 09:00"
+    assert filt(datetime(2026, 6, 15, 12, 0)) == "2026-06-15 17:30"
+
+
+def test_ist_midnight_date_boundary_conversion(app):
+    filt = _ist_filter(app)
+    assert filt(datetime(2026, 1, 11, 18, 30)) == "2026-01-12 00:00"
+    assert filt(datetime(2026, 1, 12, 18, 30)) == "2026-01-13 00:00"
+
+
+def test_ist_none_is_handled_safely(app):
+    filt = _ist_filter(app)
+    assert filt(None) == ""
+
+
+def test_ist_already_aware_ist_not_converted_twice(app):
+    filt = _ist_filter(app)
+    aware_ist = datetime(2026, 1, 12, 9, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
+    assert filt(aware_ist) == "2026-01-12 09:00"
+
+
+def test_ist_template_output_displays_ist(app, client):
+    with app.app_context():
+        from flask import render_template_string
+        rendered = render_template_string(
+            "{{ dt|ist('%d %b %Y, %I:%M %p') if dt else '—' }}",
+            dt=datetime(2026, 1, 12, 3, 30),
+        )
+    assert rendered == "12 Jan 2026, 09:00 AM"

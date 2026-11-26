@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import secrets
+import threading
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, abort, current_app, g, jsonify, request, session
@@ -27,6 +28,15 @@ device_bp = Blueprint("punch_devices", __name__, url_prefix="/api/punch-device")
 ALL_ROLES = {"company_employee", "contract_worker", "hr_admin"}
 SELF_ROLES = {"company_employee", "contract_worker"}
 
+# Rate limiting state: user_id -> {"failures": int, "locked_until": datetime or None}
+# LIMITATION: This in-memory state resets when the application restarts and is not
+# shared across multiple worker processes. For production deployments with multiple
+# workers, a shared store (e.g., Redis) should be used instead.
+_rate_limit_state = {}
+_rate_limit_lock = threading.Lock()
+LOCK_DURATION = timedelta(minutes=5)
+MAX_FAILURES = 5
+
 
 def _audit(user_id, method, event_type, success, reason=None):
     db.session.add(BiometricAuditEvent(
@@ -40,16 +50,42 @@ def _active_consent(user_id):
     return BiometricConsent.query.filter_by(user_id=user_id, withdrawn_at=None).order_by(BiometricConsent.consented_at.desc()).first()
 
 
-def _rate_limited(user_id, method):
-    since = _db_time(_now_utc() - timedelta(minutes=15))
-    failures = BiometricAuditEvent.query.filter(
-        BiometricAuditEvent.user_id == user_id,
-        BiometricAuditEvent.method == method,
-        BiometricAuditEvent.event_type == "verification",
-        BiometricAuditEvent.success.is_(False),
-        BiometricAuditEvent.created_at >= since,
-    ).count()
-    return failures >= 5
+def _check_rate_limit(user_id):
+    """Check if user is rate limited. Returns (limited, retry_after_seconds)."""
+    with _rate_limit_lock:
+        state = _rate_limit_state.get(user_id)
+        now = _now_utc()
+        if state and state.get("locked_until") and now < state["locked_until"]:
+            retry_after = int((state["locked_until"] - now).total_seconds())
+            return True, max(1, retry_after)
+        if state and state.get("locked_until") and now >= state["locked_until"]:
+            # Lock expired, reset failures
+            _rate_limit_state[user_id] = {"failures": 0, "locked_until": None}
+        return False, 0
+
+
+def _record_verification_failure(user_id):
+    """Record a genuine face match failure. Returns (limited, retry_after_seconds)."""
+    with _rate_limit_lock:
+        state = _rate_limit_state.get(user_id, {"failures": 0, "locked_until": None})
+        state["failures"] += 1
+        if state["failures"] >= MAX_FAILURES:
+            state["locked_until"] = _now_utc() + LOCK_DURATION
+            current_app.logger.warning(
+                "Face verification rate limit triggered for user %s: %d consecutive failures",
+                user_id, state["failures"]
+            )
+        _rate_limit_state[user_id] = state
+        if state.get("locked_until"):
+            retry_after = int((state["locked_until"] - _now_utc()).total_seconds())
+            return True, max(1, retry_after)
+        return False, 0
+
+
+def _record_verification_success(user_id):
+    """Reset failure count on successful verification."""
+    with _rate_limit_lock:
+        _rate_limit_state[user_id] = {"failures": 0, "locked_until": None}
 
 
 @biometric_bp.before_request
@@ -176,8 +212,16 @@ def face_verify():
     user = g.biometric_user
     if _active_consent(user.id) is None:
         return jsonify({"error": "Face consent is not active. Use the approved fallback or renew consent."}), 403
-    if _rate_limited(user.id, "face"):
-        return jsonify({"error": "Too many failed face attempts. Use the approved fallback or try again later."}), 429
+    
+    limited, retry_after = _check_rate_limit(user.id)
+    if limited:
+        response = jsonify({
+            "error": "Too many failed face attempts. Use the approved fallback or try again later.",
+            "retry_after_seconds": retry_after
+        })
+        response.headers["Retry-After"] = str(retry_after)
+        return response, 429
+    
     enrollment = FaceBiometricEnrollment.query.filter_by(user_id=user.id, status="approved").first()
     if enrollment is None:
         return jsonify({"error": "There is no HR-approved face enrollment for this account."}), 403
@@ -189,18 +233,40 @@ def face_verify():
         probe = extract_embedding(image_bytes)
         reference = decrypt_embedding(enrollment.encrypted_template)
         score, matched = compare_embeddings(reference, probe)
+        
+        # Diagnostic logging for match score (no sensitive data)
+        if current_app.config.get("FACE_VERIFY_DEBUG_LOG", False):
+            current_app.logger.info(
+                "Face verify: user=%s score=%.4f threshold=%.4f matched=%s",
+                user.id, score, float(current_app.config.get("FACE_MATCH_MIN_COSINE", 0.363)), matched
+            )
     except FaceInputError as exc:
         _audit(user.id, "face", "verification", False, "invalid_image")
         return jsonify({"error": str(exc)}), 400
     except BiometricConfigurationError:
         current_app.logger.exception("Face verification is not configured")
         return jsonify({"error": "Face verification is temporarily unavailable."}), 503
+    
     if not matched:
         _audit(user.id, "face", "verification", False, "no_match")
-        return jsonify({"error": "Face verification failed. No attendance was recorded.", "verified": False}), 401
+        limited, retry_after = _record_verification_failure(user.id)
+        response_data = {"error": "Face verification failed. No attendance was recorded.", "verified": False}
+        if limited:
+            response_data["retry_after_seconds"] = retry_after
+        response = jsonify(response_data)
+        if limited:
+            response.headers["Retry-After"] = str(retry_after)
+            return response, 429
+        return response, 401
+    
+    _record_verification_success(user.id)
     db.session.add(BiometricAuditEvent(user_id=user.id, method="face", event_type="verification", success=True))
     db.session.commit()
-    record, action, error = record_punch_for_user(user, "face", True)
+    
+    # Determine expected action based on current attendance state
+    open_record = _current_open_for_id(user.id)
+    expected_action = "check_out" if open_record else "check_in"
+    record, action, error = record_punch_for_user(user, "face", True, expected_action)
     if error:
         _audit(user.id, "face", "punch_rejected", False, "invalid_transition")
         return jsonify({"error": error, "verified": True, "attendance_recorded": False}), 409

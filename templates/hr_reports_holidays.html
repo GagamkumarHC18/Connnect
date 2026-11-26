@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Company Holidays | CONNECT{% endblock %}
+{% block content %}
+<div class="settings-panel"><a href="{{ url_for('reports.index') }}" class="small">&larr; Back to Reports</a><div class="eyebrow mt-3">COMPANY HOLIDAY CALENDAR</div><h1 class="h2 fw-bold">Company Holidays</h1><p class="text-secondary">Holiday dates are shown as H (Company Holiday) in attendance reports and are never marked absent.</p>
+  <div class="card border-0 shadow-sm mb-3"><div class="card-body">
+    <form id="holiday-form" class="d-flex flex-wrap align-items-end gap-3"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="form-label small mb-0">Date<input class="form-control" type="date" id="h-date" name="holiday_date" required></label>
+      <label class="form-label small mb-0">Name<input class="form-control" id="h-name" name="name" placeholder="e.g. Republic Day" required></label>
+      <label class="form-label small mb-0">Description<input class="form-control" id="h-desc" name="description" placeholder="Optional"></label>
+      <input type="hidden" id="h-id" value="">
+      <button class="btn btn-primary" id="h-save">Add Holiday</button><button class="btn btn-outline-secondary d-none" id="h-cancel">Cancel</button>
+    </form>
+    <div id="holiday-form-message" class="alert d-none mt-2"></div>
+  </div></div>
+  <div id="holiday-list-message" class="alert d-none" role="status"></div>
+  <div class="card border-0 shadow-sm"><div class="card-body"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Date</th><th>Name</th><th>Description</th><th>Created</th><th class="text-center">Actions</th></tr></thead><tbody id="holiday-rows"><tr><td colspan="5" class="text-secondary py-4">Loading…</td></tr></tbody></table></div></div></div>
+{% endblock %}
+{% block page_scripts %}
+<script>
+const form = document.getElementById('holiday-form');
+const dateInput = document.getElementById('h-date');
+const nameInput = document.getElementById('h-name');
+const descInput = document.getElementById('h-desc');
+const idInput = document.getElementById('h-id');
+const saveBtn = document.getElementById('h-save');
+const cancelBtn = document.getElementById('h-cancel');
+const formMsg = document.getElementById('holiday-form-message');
+const listMsg = document.getElementById('holiday-list-message');
+const tbody = document.getElementById('holiday-rows');
+
+function show(msgEl, text, kind) { msgEl.textContent = text; msgEl.className = 'alert alert-' + kind; msgEl.classList.remove('d-none'); }
+function hide(msgEl) { msgEl.classList.add('d-none'); }
+
+async function loadHolidays() {
+  try {
+    const res = await fetch('/reports/api/holidays', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    if (!res.ok) throw new Error('Could not load holidays.');
+    const data = await res.json();
+    tbody.innerHTML = '';
+    (data.holidays || []).forEach((h) => {
+      const tr = document.createElement('tr');
+      const actions = document.createElement('td'); actions.className = 'text-center';
+      const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'btn btn-sm btn-outline-primary me-1'; edit.textContent = 'Edit';
+      edit.addEventListener('click', () => {
+        idInput.value = h.id; dateInput.value = h.holiday_date; nameInput.value = h.name; descInput.value = h.description || '';
+        saveBtn.textContent = 'Save Changes'; cancelBtn.classList.remove('d-none');
+      });
+      const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-sm btn-outline-danger'; del.textContent = 'Delete';
+      del.addEventListener('click', async () => {
+        if (!confirm('Delete this holiday?')) return;
+        try {
+          const res = await fetch(`/reports/api/holidays/${h.id}`, { method: 'DELETE', credentials: 'same-origin', headers: { 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content, Accept: 'application/json' } });
+          if (!res.ok) throw new Error('Delete failed.');
+          show(listMsg, 'Holiday deleted.', 'success'); loadHolidays();
+        } catch (e) { show(listMsg, e.message, 'danger'); }
+      });
+      actions.appendChild(edit); actions.appendChild(del);
+      tr.innerHTML = `<td>${h.holiday_date}</td><td>${h.name}</td><td>${h.description || '—'}</td><td>${h.created_at || '—'}</td>`;
+      tr.appendChild(actions); tbody.appendChild(tr);
+    });
+  } catch (e) { show(listMsg, e.message, 'danger'); }
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  hide(formMsg);
+  const id = idInput.value;
+  const url = id ? `/reports/api/holidays/${id}` : '/reports/api/holidays';
+  const method = id ? 'PATCH' : 'POST';
+  const body = { holiday_date: dateInput.value, name: nameInput.value, description: descInput.value };
+  try {
+    const res = await fetch(url, { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content, Accept: 'application/json' }, body: JSON.stringify(body) });
+    if (!res.ok) { const b = await res.json(); throw new Error(b.error || 'Save failed.'); }
+    show(formMsg, id ? 'Holiday updated.' : 'Holiday added.', 'success');
+    form.reset(); idInput.value = ''; saveBtn.textContent = 'Add Holiday'; cancelBtn.classList.add('d-none');
+    loadHolidays();
+  } catch (e) { show(formMsg, e.message, 'danger'); }
+});
+
+cancelBtn.addEventListener('click', () => {
+  form.reset(); idInput.value = ''; saveBtn.textContent = 'Add Holiday'; cancelBtn.classList.add('d-none'); hide(formMsg);
+});
+
+loadHolidays();
+</script>
+{% endblock %}

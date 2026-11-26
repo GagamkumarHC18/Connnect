@@ -20,6 +20,21 @@ document.addEventListener("DOMContentLoaded", function () {
     backdrop.addEventListener("click", closeSidebar);
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeSidebar(); });
     sidebar.querySelectorAll("a").forEach((link) => link.addEventListener("click", closeSidebar));
+
+  // Expandable sidebar sections (Attendance, Reports)
+  sidebar.querySelectorAll(".sidebar-section-toggle").forEach(function (toggle) {
+    toggle.addEventListener("click", function (event) {
+      event.stopPropagation();
+      const expanded = toggle.getAttribute("aria-expanded") === "true";
+      toggle.setAttribute("aria-expanded", String(!expanded));
+      const submenuId = toggle.getAttribute("aria-controls");
+      const submenu = submenuId ? document.getElementById(submenuId) : null;
+      if (submenu) {
+        submenu.classList.toggle("closed", expanded);
+        submenu.setAttribute("aria-hidden", String(expanded));
+      }
+    });
+  });
   }
 
   document.querySelectorAll(".password-field-wrap").forEach(function (fieldWrap) {

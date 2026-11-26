@@ -72,9 +72,121 @@
           <a class="btn btn-outline-primary" href="{{ url_for('designation_management', user_id=user.id) }}">Manage Designation</a>
         </div>
         {% endif %}
+
+        {% if pi %}
+        <div class="mt-4 border-top pt-3">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+              <div class="eyebrow">Personal Information</div>
+              <h4 class="h5 fw-bold mb-0">Personal Details</h4>
+            </div>
+            <span class="badge {% if completion >= 100 %}text-bg-success{% else %}text-bg-warning text-dark{% endif %}">{{ completion }}% Complete</span>
+          </div>
+          <div class="row g-3 small">
+            <div class="col-md-6"><span class="metric-label">Phone</span><div class="metric-value">{{ pi.phone_number or 'Not provided' }}</div></div>
+            <div class="col-md-6"><span class="metric-label">Date of Birth</span><div class="metric-value">{{ pi.date_of_birth.strftime('%d %b %Y') if pi.date_of_birth else 'Not provided' }}</div></div>
+            <div class="col-md-6"><span class="metric-label">Address</span><div class="metric-value">{{ pi.address or 'Not provided' }}</div></div>
+            <div class="col-md-6"><span class="metric-label">City</span><div class="metric-value">{{ pi.city or 'Not provided' }}</div></div>
+            <div class="col-md-6"><span class="metric-label">State</span><div class="metric-value">{{ pi.state or 'Not provided' }}</div></div>
+            <div class="col-md-6"><span class="metric-label">PIN Code</span><div class="metric-value">{{ pi.pincode or 'Not provided' }}</div></div>
+          </div>
+          <a class="btn btn-outline-primary btn-sm mt-2" href="{{ url_for('personal_information') }}">View &amp; Edit Personal Information</a>
+        </div>
+        {% endif %}
       </div>
     </div>
   </div>
+
+  {% if education_records %}
+  <div class="mt-4 border-top pt-3">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <div>
+        <div class="eyebrow">Education Information</div>
+        <h4 class="h5 fw-bold mb-0">Education Records</h4>
+      </div>
+      <span class="badge {% if education_complete %}text-bg-success{% else %}text-bg-warning text-dark{% endif %}">{{ 'Complete' if education_complete else 'In Progress' }}</span>
+    </div>
+    <div class="row g-3 small">
+      {% for r in education_records %}
+      <div class="col-md-6">
+        <div class="card border-0 shadow-sm mb-3">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <strong>{{ r.qualification or '—' }}</strong>
+              <span class="badge text-bg-secondary">{{ r.year_of_passing or '—' }}</span>
+            </div>
+            <div class="mb-1"><span class="metric-label">Course</span><div class="metric-value">{{ r.course_or_degree or '—' }}</div></div>
+            <div class="mb-1"><span class="metric-label">Institution</span><div class="metric-value">{{ r.institution_name or '—' }}</div></div>
+            <div class="mb-1"><span class="metric-label">University / Board</span><div class="metric-value">{{ r.university_or_board or '—' }}</div></div>
+            <div class="mb-1"><span class="metric-label">Grade</span><div class="metric-value">{{ r.grade_percentage_cgpa or '—' }}</div></div>
+            {% if r.certificate_filename %}
+            <div class="mt-2"><a href="{{ url_for('education_document', user_id=user.id, record_id=r.id) }}" class="btn btn-outline-primary btn-sm">Download Certificate</a></div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <a class="btn btn-outline-primary btn-sm mt-2" href="{{ url_for('education_information') }}">Manage Education Records</a>
+  </div>
+  {% endif %}
+
+  {% if experience_records %}
+  <div class="mt-4 border-top pt-3">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <div>
+        <div class="eyebrow">Experience Information</div>
+        <h4 class="h5 fw-bold mb-0">Employment History</h4>
+      </div>
+      <span class="badge {% if experience_complete %}text-bg-success{% else %}text-bg-warning text-dark{% endif %}">{{ 'Complete' if experience_complete else 'In Progress' }}</span>
+    </div>
+    <div class="row g-3 small">
+      {% for r in experience_records %}
+      <div class="col-md-6">
+        <div class="card border-0 shadow-sm mb-3">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <strong>{{ r.company_name or '—' }}</strong>
+              <span class="badge {% if r.currently_working %}text-bg-success{% else %}text-bg-secondary{% endif %}">{{ 'Current' if r.currently_working else 'Past' }}</span>
+            </div>
+            <div class="mb-1"><span class="metric-label">Designation</span><div class="metric-value">{{ r.designation or '—' }}</div></div>
+            <div class="mb-1"><span class="metric-label">Employment Type</span><div class="metric-value">{{ r.employment_type or '—' }}</div></div>
+            <div class="mb-1"><span class="metric-label">Duration</span><div class="metric-value">{{ r.start_date.strftime('%d %b %Y') if r.start_date else '—' }} – {{ r.end_date.strftime('%d %b %Y') if r.end_date else ('Present' if r.currently_working else '—') }}</div></div>
+            {% if r.document_filename %}
+            <div class="mt-2"><a href="{{ url_for('experience_document', experience_id=r.id) }}" class="btn btn-outline-primary btn-sm">Download Experience Letter</a></div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <a class="btn btn-outline-primary btn-sm mt-2" href="{{ url_for('experience_information') }}">Manage Experience Records</a>
+  </div>
+  {% endif %}
+
+  {% if bank_record %}
+  <div class="mt-4 border-top pt-3">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <div>
+        <div class="eyebrow">Bank Information</div>
+        <h4 class="h5 fw-bold mb-0">Bank Account</h4>
+      </div>
+      <span class="badge {% if bank_complete %}text-bg-success{% else %}text-bg-warning text-dark{% endif %}">{{ 'Complete' if bank_complete else 'In Progress' }}</span>
+    </div>
+    <div class="row g-3 small">
+      <div class="col-md-6"><span class="metric-label">Account Holder</span><div class="metric-value">{{ bank_record.account_holder_name or '—' }}</div></div>
+      <div class="col-md-6"><span class="metric-label">Bank</span><div class="metric-value">{{ bank_record.bank_name or '—' }}</div></div>
+      <div class="col-md-6"><span class="metric-label">Account Number</span><div class="metric-value">{{ bank_record.masked_account_number }}</div></div>
+      <div class="col-md-6"><span class="metric-label">IFSC</span><div class="metric-value">{{ bank_record.ifsc_code or '—' }}</div></div>
+      <div class="col-md-6"><span class="metric-label">Branch</span><div class="metric-value">{{ bank_record.branch_name or '—' }}</div></div>
+      <div class="col-md-6"><span class="metric-label">Account Type</span><div class="metric-value">{{ bank_record.account_type or '—' }}</div></div>
+    </div>
+    {% if bank_record.document_filename %}
+    <div class="mt-2"><a href="{{ url_for('bank_document', user_id=user.id) }}" class="btn btn-outline-primary btn-sm">Download Bank Proof</a></div>
+    {% endif %}
+    <a class="btn btn-outline-primary btn-sm mt-2" href="{{ url_for('bank_information') }}">Manage Bank Information</a>
+  </div>
+  {% endif %}
 </div>
 
 <div class="modal fade" id="edit-profile" tabindex="-1" aria-hidden="true">

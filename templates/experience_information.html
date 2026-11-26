@@ -1,0 +1,326 @@
+{% extends "base.html" %}
+{% block title %}Experience Information | CONNECT{% endblock %}
+{% block content %}
+<div class="container-fluid px-0">
+  <div class="mb-4">
+    <div class="eyebrow">EXPERIENCE INFORMATION</div>
+    <h1 class="h2 fw-bold">Experience Information</h1>
+    <p class="text-secondary mb-0">Manage your previous employment records. Required fields are marked with <span class="text-danger">*</span>.</p>
+  </div>
+
+  <!-- Completion Progress Circle -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <div class="d-flex align-items-center gap-4">
+        <div class="progress-circle" style="--pct: {{ '100' if experience_complete else '0' }};">
+          <svg class="progress-ring" width="120" height="120">
+            <circle class="progress-ring__circle-bg" cx="60" cy="60" r="50"></circle>
+            <circle class="progress-ring__circle" cx="60" cy="60" r="50"></circle>
+          </svg>
+          <div class="progress-circle__label">
+            <span class="progress-circle__pct">{{ '100' if experience_complete else '0' }}%</span>
+            <span class="progress-circle__text">Complete</span>
+          </div>
+        </div>
+        <div>
+          <h3 class="h5 mb-1">Section Completion</h3>
+          <div class="completion-list">
+            <div class="completion-item d-flex justify-content-between mb-2">
+              <span>Personal Information</span>
+              <span class="badge text-bg-secondary">Coming Soon</span>
+            </div>
+            <div class="completion-item d-flex justify-content-between mb-2">
+              <span>Identity Information</span>
+              <span class="badge text-bg-secondary">Coming Soon</span>
+            </div>
+            <div class="completion-item d-flex justify-content-between mb-2">
+              <span>Education Information</span>
+              <span class="badge text-bg-secondary">Coming Soon</span>
+            </div>
+            <div class="completion-item d-flex justify-content-between mb-2">
+              <span>Experience Information</span>
+              <span class="badge {% if experience_complete %}text-bg-success{% elif records %}text-bg-warning text-dark{% else %}text-bg-secondary{% endif %}">{{ 'Complete' if experience_complete else ('In Progress' if records else 'Not Started') }}</span>
+            </div>
+            <div class="completion-item d-flex justify-content-between mb-2">
+              <span>Bank Information</span>
+              <span class="badge {% if bank_complete %}text-bg-success{% else %}text-bg-warning text-dark{% endif %}">{{ 'Complete' if bank_complete else 'In Progress' }}</span>
+            </div>
+          </div>
+          <p class="small text-secondary mt-2">A record is complete when all required fields are filled. Optional experience letter upload does not affect completion.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if view_as_hr %}
+    <div class="alert alert-info mb-3">
+      <span class="nav-glyph" aria-hidden="true">&#128202;</span> Viewing {{ user.full_name }}&rsquo;s experience records as HR Admin.
+    </div>
+  {% endif %}
+
+  <!-- Experience Records -->
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-transparent border-0 py-3 d-flex justify-content-between align-items-center">
+          <h5 class="card-title mb-0">Employment History</h5>
+          {% if not view_as_hr %}
+          <button class="btn btn-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#addExperienceModal">+ Add Experience</button>
+          {% endif %}
+        </div>
+        <div class="card-body">
+          {% if not records %}
+            <div class="text-center py-4">
+              <span class="nav-glyph" aria-hidden="true" style="font-size: 2rem;">&#128188;</span>
+              <p class="mt-2 text-secondary">No experience records found.</p>
+              {% if not view_as_hr %}
+              <p class="small text-muted">Add your first employment record to get started.</p>
+              {% endif %}
+            </div>
+          {% else %}
+            <div class="table-responsive">
+              <table class="table align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th>Company</th>
+                    <th>Designation</th>
+                    <th>Type</th>
+                    <th>Start</th>
+                    <th>End</th>
+                    <th class="text-center">Letter</th>
+                    <th class="text-center">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for r in records %}
+                  <tr>
+                    <td>{{ r.company_name or '—' }}</td>
+                    <td>{{ r.designation or '—' }}</td>
+                    <td>{{ r.employment_type or '—' }}</td>
+                    <td>{{ r.start_date.strftime('%d %b %Y') if r.start_date else '—' }}</td>
+                    <td>
+                      {% if r.currently_working %}
+                        <span class="badge text-bg-success">Current</span>
+                      {% else %}
+                        {{ r.end_date.strftime('%d %b %Y') if r.end_date else '—' }}
+                      {% endif %}
+                    </td>
+                    <td class="text-center">
+                      {% if r.document_filename %}
+                        {% if not view_as_hr %}
+                        <a href="{{ url_for('experience_document', experience_id=r.id) }}" class="btn btn-outline-primary btn-sm">{{ r.document_original_name or r.document_filename }}</a>
+                        {% else %}
+                        <a href="{{ url_for('experience_document_by_id', experience_id=r.id, user_id=user.id) }}" class="btn btn-outline-primary btn-sm">{{ r.document_original_name or r.document_filename }}</a>
+                        {% endif %}
+                      {% else %}
+                        <span class="text-muted small">—</span>
+                      {% endif %}
+                    </td>
+                    <td class="text-center">
+                      {% if not view_as_hr %}
+                        <button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#editExperienceModal{{ r.id }}">Edit</button>
+                        <form method="post" action="{{ url_for('experience_information_delete', experience_id=r.id) }}" class="d-inline" onsubmit="return confirm('Delete this experience record?');">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <button class="btn btn-outline-danger btn-sm" type="submit">Delete</button>
+                        </form>
+                      {% else %}
+                        <span class="text-muted small">HR view</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+          <h6 class="text-muted small text-uppercase mb-3">Status</h6>
+          <div class="mb-3">
+            <span class="metric-label small text-muted d-block">Experience Status</span>
+            <strong class="{% if experience_complete %}text-success{% elif records %}text-warning{% else %}text-secondary{% endif %}">
+              {% if experience_complete %}Complete{% elif records %}In Progress{% else %}Not Started{% endif %}
+            </strong>
+          </div>
+          <div class="mb-3">
+            <span class="metric-label small text-muted d-block">Total Records</span>
+            <strong>{{ records | length }}</strong>
+          </div>
+          <div>
+            <span class="metric-label small text-muted d-block">Complete Records</span>
+            <strong>{{ records | selectattr('is_complete') | list | length }}</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if not view_as_hr %}
+  <!-- Add Experience Modal -->
+  <div class="modal fade" id="addExperienceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content">
+        <form method="post" action="{{ url_for('experience_information_save') }}" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="modal-header">
+            <h5 class="modal-title">Add Experience Record</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label">Company Name <span class="text-danger">*</span></label>
+                <input class="form-control{% if errors and errors.company_name %} is-invalid{% endif %}" type="text" name="company_name" value="{{ form_data.company_name if form_data else '' }}" maxlength="200" required>
+                {% if errors and errors.company_name %}<div class="invalid-feedback">{{ errors.company_name }}</div>{% endif %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Designation <span class="text-danger">*</span></label>
+                <input class="form-control{% if errors and errors.designation %} is-invalid{% endif %}" type="text" name="designation" value="{{ form_data.designation if form_data else '' }}" maxlength="150" required>
+                {% if errors and errors.designation %}<div class="invalid-feedback">{{ errors.designation }}</div>{% endif %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Employment Type <span class="text-danger">*</span></label>
+                <select class="form-select{% if errors and errors.employment_type %} is-invalid{% endif %}" name="employment_type" required>
+                  <option value="">Select type</option>
+                  {% for t in employment_types %}
+                  <option value="{{ t }}" {% if form_data and form_data.employment_type == t %}selected{% endif %}>{{ t }}</option>
+                  {% endfor %}
+                </select>
+                {% if errors and errors.employment_type %}<div class="invalid-feedback">{{ errors.employment_type }}</div>{% endif %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Currently Working <span class="text-danger">*</span></label>
+                <div class="mt-1">
+                  <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" name="currently_working" id="cw_yes_add" value="yes" required>
+                    <label class="form-check-label" for="cw_yes_add">Yes</label>
+                  </div>
+                  <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" name="currently_working" id="cw_no_add" value="no" required>
+                    <label class="form-check-label" for="cw_no_add">No</label>
+                  </div>
+                </div>
+                {% if errors and errors.currently_working %}<div class="invalid-feedback d-block">{{ errors.currently_working }}</div>{% endif %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Start Date <span class="text-danger">*</span></label>
+                <input class="form-control{% if errors and errors.start_date %} is-invalid{% endif %}" type="date" name="start_date" value="{{ form_data.start_date if form_data else '' }}" required>
+                {% if errors and errors.start_date %}<div class="invalid-feedback">{{ errors.start_date }}</div>{% endif %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">End Date</label>
+                <input class="form-control{% if errors and errors.end_date %} is-invalid{% endif %}" type="date" name="end_date" value="{{ form_data.end_date if form_data else '' }}">
+                {% if errors and errors.end_date %}<div class="invalid-feedback">{{ errors.end_date }}</div>{% endif %}
+                <div class="form-text small">Required only when Currently Working is No.</div>
+              </div>
+              <div class="col-md-12">
+                <label class="form-label">Job Responsibilities <span class="text-danger">*</span></label>
+                <textarea class="form-control{% if errors and errors.job_responsibilities %} is-invalid{% endif %}" name="job_responsibilities" rows="3" maxlength="4000" required>{{ form_data.job_responsibilities if form_data else '' }}</textarea>
+                {% if errors and errors.job_responsibilities %}<div class="invalid-feedback">{{ errors.job_responsibilities }}</div>{% endif %}
+              </div>
+              <div class="col-md-12">
+                <label class="form-label">Reason for Leaving</label>
+                <textarea class="form-control{% if errors and errors.reason_for_leaving %} is-invalid{% endif %}" name="reason_for_leaving" rows="2" maxlength="2000">{{ form_data.reason_for_leaving if form_data else '' }}</textarea>
+                {% if errors and errors.reason_for_leaving %}<div class="invalid-feedback">{{ errors.reason_for_leaving }}</div>{% endif %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Experience Letter</label>
+                <input class="form-control{% if errors and errors.experience_document %} is-invalid{% endif %}" type="file" name="experience_document" accept=".pdf,.jpg,.jpeg,.png">
+                {% if errors and errors.experience_document %}<div class="invalid-feedback">{{ errors.experience_document }}</div>{% endif %}
+                <div class="form-text small">Accepted formats: PDF, JPG, JPEG, PNG. Maximum size: 5 MB.</div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Record</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Experience Modals -->
+  {% for r in records %}
+  <div class="modal fade" id="editExperienceModal{{ r.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content">
+        <form method="post" action="{{ url_for('experience_information_edit', experience_id=r.id) }}" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="modal-header">
+            <h5 class="modal-title">Edit Experience Record</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label">Company Name <span class="text-danger">*</span></label>
+                <input class="form-control" type="text" name="company_name" value="{{ r.company_name or '' }}" maxlength="200" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Designation <span class="text-danger">*</span></label>
+                <input class="form-control" type="text" name="designation" value="{{ r.designation or '' }}" maxlength="150" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Employment Type <span class="text-danger">*</span></label>
+                <select class="form-select" name="employment_type" required>
+                  <option value="">Select type</option>
+                  {% for t in employment_types %}
+                  <option value="{{ t }}" {% if r.employment_type == t %}selected{% endif %}>{{ t }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Currently Working <span class="text-danger">*</span></label>
+                <div class="mt-1">
+                  <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" name="currently_working" id="cw_yes_{{ r.id }}" value="yes" {% if r.currently_working %}checked{% endif %} required>
+                    <label class="form-check-label" for="cw_yes_{{ r.id }}">Yes</label>
+                  </div>
+                  <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" name="currently_working" id="cw_no_{{ r.id }}" value="no" {% if not r.currently_working %}checked{% endif %} required>
+                    <label class="form-check-label" for="cw_no_{{ r.id }}">No</label>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Start Date <span class="text-danger">*</span></label>
+                <input class="form-control" type="date" name="start_date" value="{{ r.start_date.strftime('%Y-%m-%d') if r.start_date else '' }}" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">End Date</label>
+                <input class="form-control" type="date" name="end_date" value="{{ r.end_date.strftime('%Y-%m-%d') if r.end_date else '' }}">
+                <div class="form-text small">Required only when Currently Working is No.</div>
+              </div>
+              <div class="col-md-12">
+                <label class="form-label">Job Responsibilities <span class="text-danger">*</span></label>
+                <textarea class="form-control" name="job_responsibilities" rows="3" maxlength="4000" required>{{ r.job_responsibilities or '' }}</textarea>
+              </div>
+              <div class="col-md-12">
+                <label class="form-label">Reason for Leaving</label>
+                <textarea class="form-control" name="reason_for_leaving" rows="2" maxlength="2000">{{ r.reason_for_leaving or '' }}</textarea>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Experience Letter (replace)</label>
+                <input class="form-control" type="file" name="experience_document" accept=".pdf,.jpg,.jpeg,.png">
+                <div class="form-text small">Current: {{ r.document_original_name or r.document_filename or 'None' }}</div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary">Update Record</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+  {% endif %}
+</div>
+{% endblock %}

@@ -3,7 +3,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const message = $("hr-attendance-message");
   const csrf = document.querySelector('meta[name="csrf-token"]').content;
   const minutesLabel = (minutes) => `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
-  const timeLabel = (value) => value ? new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(value)) : "—";
+  const timeLabel = (value) => value ? new Intl.DateTimeFormat(undefined, { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" }).format(new Date(value)) : "—";
   const statusLabel = (status) => ({ present: "Present", late: "Late", half_day: "Half day", absent: "Absent" })[status] || status;
   const showMessage = (text, kind) => { message.textContent = text; message.className = `alert alert-${kind}`; message.classList.remove("d-none"); };
   const addCell = (row, value) => { const cell = document.createElement("td"); cell.textContent = value ?? "—"; row.append(cell); return cell; };

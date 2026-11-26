@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Monthly Attendance Report | CONNECT{% endblock %}
+{% block content %}
+<div class="settings-panel"><a href="{{ url_for('reports.index') }}" class="small">&larr; Back to Reports</a><div class="eyebrow mt-3">MONTHLY ATTENDANCE REPORT</div><h1 class="h2 fw-bold">Monthly Report</h1><p class="text-secondary">People as rows, Bengaluru calendar dates as columns. P = Present, A = Absent, W = Weekly Off, H = Company Holiday, U = Not Scheduled.</p>
+  <div class="card border-0 shadow-sm mb-3"><div class="card-body d-flex flex-wrap align-items-end gap-3">
+    <form method="get" class="d-flex gap-2 align-items-end flex-wrap"><label class="form-label small mb-0">Month<input class="form-control" type="month" name="month" value="{{ '%04d-%02d'|format(year,month) }}" required></label><button class="btn btn-primary">View</button></form>
+    <div class="d-flex gap-2"><a class="btn btn-outline-success" href="{{ url_for('reports.export_csv', report='monthly', year=year, month=month) }}">CSV</a><a class="btn btn-outline-info" href="{{ url_for('reports.export_xlsx', report='monthly', year=year, month=month) }}">Excel</a><a class="btn btn-outline-danger" href="{{ url_for('reports.export_pdf', report='monthly', year=year, month=month) }}">PDF</a></div>
+  </div></div>
+  <div id="monthly-message" class="alert d-none" role="status"></div>
+  <div class="card border-0 shadow-sm"><div class="card-body"><div class="table-responsive"><table class="table align-middle mb-0 table-sm"><thead><tr><th>Name</th><th>Employee ID</th><th>Role</th>{% for d in month_dates %}<th class="text-center">{{ d.day }}</th>{% endfor %}<th class="text-center">P</th><th class="text-center">A</th><th class="text-center">W</th><th class="text-center">O</th><th class="text-center">H</th><th class="text-center">U</th></tr></thead><tbody id="monthly-rows"><tr><td colspan="{{ 3 + month_dates|length + 5 }}" class="text-secondary py-4">Loading…</td></tr></tbody></table></div></div></div>
+{% endblock %}
+{% block page_scripts %}
+<script>
+const CODE_LABELS = {{ code_labels|tojson }};
+const MONTH_DATES = {{ month_dates|tojson }};
+const YEAR = {{ year }};
+const MONTH = {{ month }};
+const CODE_COLORS = { P: 'text-bg-success', A: 'text-bg-danger', W: 'text-bg-secondary', H: 'text-bg-dark', O: 'text-bg-light text-dark', U: 'text-bg-light text-dark' };
+async function loadMonthly() {
+  const message = document.getElementById('monthly-message');
+  const tbody = document.getElementById('monthly-rows');
+  try {
+    const res = await fetch(`/reports/api/monthly?year=${YEAR}&month=${MONTH}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    if (!res.ok) { const b = await res.json(); throw new Error(b.error || 'Report could not be loaded.'); }
+    const data = await res.json();
+    tbody.innerHTML = '';
+    const totals = { P: 0, A: 0, W: 0, O: 0, H: 0, U: 0 };
+    (data.people || []).forEach((p) => {
+      const tr = document.createElement('tr');
+      const tdName = document.createElement('td'); tdName.textContent = p.full_name; tr.appendChild(tdName);
+      const tdId = document.createElement('td'); tdId.textContent = p.employee_id || '—'; tr.appendChild(tdId);
+      const tdRole = document.createElement('td'); tdRole.textContent = p.role === 'contract_worker' ? 'Contract Worker' : 'Company Employee'; tr.appendChild(tdRole);
+      MONTH_DATES.forEach((iso) => {
+        const td = document.createElement('td'); td.className = 'text-center';
+        const cell = p.daily && p.daily[iso] ? p.daily[iso] : { code: 'U' };
+        if (cell.code === 'P') totals.P++; else if (cell.code === 'A') totals.A++; else if (cell.code === 'W') totals.W++; else if (cell.code === 'H') totals.H++; else if (cell.code === 'O') totals.O++; else totals.U++;
+        const badge = document.createElement('span'); badge.className = 'badge ' + (CODE_COLORS[cell.code] || 'text-bg-light text-dark');
+        badge.textContent = cell.code;
+        if (cell.is_late) badge.title = 'Late';
+        td.appendChild(badge); tr.appendChild(td);
+      });
+      ['P','A','W','O','H','U'].forEach((c) => {
+        const td = document.createElement('td'); td.className = 'text-center fw-semibold'; td.textContent = p.totals[c] || 0; tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+  } catch (error) { message.textContent = error.message; message.className = 'alert alert-danger'; message.classList.remove('d-none'); }
+}
+loadMonthly();
+</script>
+{% endblock %}

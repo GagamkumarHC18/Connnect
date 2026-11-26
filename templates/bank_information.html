@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block title %}Bank Information | CONNECT{% endblock %}
+{% block content %}
+<div class="container-fluid px-0">
+  <div class="mb-4">
+    <div class="eyebrow">BANK INFORMATION</div>
+    <h1 class="h2 fw-bold">Bank Information</h1>
+    <p class="text-secondary mb-0">Manage your bank account details. Your account number is encrypted and always displayed masked. Required fields are marked with <span class="text-danger">*</span>.</p>
+  </div>
+
+  <!-- Completion Progress Circle -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <div class="d-flex align-items-center gap-4">
+        <div class="progress-circle" style="--pct: {{ '100' if bank_complete else '0' }};">
+          <svg class="progress-ring" width="120" height="120">
+            <circle class="progress-ring__circle-bg" cx="60" cy="60" r="50"></circle>
+            <circle class="progress-ring__circle" cx="60" cy="60" r="50"></circle>
+          </svg>
+          <div class="progress-circle__label">
+            <span class="progress-circle__pct">{{ '100' if bank_complete else '0' }}%</span>
+            <span class="progress-circle__text">Complete</span>
+          </div>
+        </div>
+        <div>
+          <h3 class="h5 mb-1">Section Completion</h3>
+          <div class="completion-list">
+            <div class="completion-item d-flex justify-content-between mb-2">
+              <span>Personal Information</span>
+              <span class="badge text-bg-secondary">Coming Soon</span>
+            </div>
+            <div class="completion-item d-flex justify-content-between mb-2">
+              <span>Identity Information</span>
+              <span class="badge text-bg-secondary">Coming Soon</span>
+            </div>
+            <div class="completion-item d-flex justify-content-between mb-2">
+              <span>Education Information</span>
+              <span class="badge text-bg-secondary">Coming Soon</span>
+            </div>
+            <div class="completion-item d-flex justify-content-between mb-2">
+              <span>Experience Information</span>
+              <span class="badge text-bg-secondary">Coming Soon</span>
+            </div>
+            <div class="completion-item d-flex justify-content-between mb-2">
+              <span>Bank Information</span>
+              <span class="badge {% if bank_complete %}text-bg-success{% elif record %}text-bg-warning text-dark{% else %}text-bg-secondary{% endif %}">{{ 'Complete' if bank_complete else ('In Progress' if record else 'Not Started') }}</span>
+            </div>
+          </div>
+          <p class="small text-secondary mt-2">A record is complete when all required fields are saved. Optional fields and the bank proof document do not affect completion.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if view_as_hr %}
+    <div class="alert alert-info mb-3">
+      <span class="nav-glyph" aria-hidden="true">&#128202;</span> Viewing {{ user.full_name }}&rsquo;s bank information as HR Admin. Account numbers are masked.
+    </div>
+  {% endif %}
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-transparent border-0 py-3 d-flex justify-content-between align-items-center">
+          <h5 class="card-title mb-0">Bank Account</h5>
+        </div>
+        <div class="card-body">
+
+          {% if view_as_hr %}
+            {% if record %}
+              <div class="row g-3 small">
+                <div class="col-md-6"><span class="metric-label">Account Holder</span><div class="metric-value">{{ record.account_holder_name or '—' }}</div></div>
+                <div class="col-md-6"><span class="metric-label">Bank</span><div class="metric-value">{{ record.bank_name or '—' }}</div></div>
+                <div class="col-md-6"><span class="metric-label">Account Number</span><div class="metric-value">{{ record.masked_account_number }}</div></div>
+                <div class="col-md-6"><span class="metric-label">IFSC</span><div class="metric-value">{{ record.ifsc_code or '—' }}</div></div>
+                <div class="col-md-6"><span class="metric-label">Branch</span><div class="metric-value">{{ record.branch_name or '—' }}</div></div>
+                <div class="col-md-6"><span class="metric-label">Account Type</span><div class="metric-value">{{ record.account_type or '—' }}</div></div>
+              </div>
+              {% if record.document_filename %}
+              <div class="mt-3"><a href="{{ url_for('bank_document', user_id=user.id) }}" class="btn btn-outline-primary btn-sm">Download Bank Proof</a></div>
+              {% endif %}
+            {% else %}
+              <div class="text-center py-4">
+                <span class="nav-glyph" aria-hidden="true" style="font-size: 2rem;">&#127974;</span>
+                <p class="mt-2 text-secondary">No bank information on record.</p>
+              </div>
+            {% endif %}
+          {% else %}
+            <form method="post" action="{{ url_for('bank_information_save') }}" enctype="multipart/form-data">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label">Account Holder Name <span class="text-danger">*</span></label>
+                  <input class="form-control{% if errors and errors.account_holder_name %} is-invalid{% endif %}" type="text" name="account_holder_name" value="{{ form_data.account_holder_name if form_data else (record.account_holder_name if record else '') }}" maxlength="200" required>
+                  {% if errors and errors.account_holder_name %}<div class="invalid-feedback">{{ errors.account_holder_name }}</div>{% endif %}
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Bank Name <span class="text-danger">*</span></label>
+                  <input class="form-control{% if errors and errors.bank_name %} is-invalid{% endif %}" type="text" name="bank_name" value="{{ form_data.bank_name if form_data else (record.bank_name if record else '') }}" maxlength="200" required>
+                  {% if errors and errors.bank_name %}<div class="invalid-feedback">{{ errors.bank_name }}</div>{% endif %}
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Account Number <span class="text-danger">*</span></label>
+                  <input class="form-control{% if errors and errors.account_number %} is-invalid{% endif %}" type="text" name="account_number" value="{{ form_data.account_number if form_data else '' }}" maxlength="20" inputmode="numeric" autocomplete="off" required>
+                  {% if errors and errors.account_number %}<div class="invalid-feedback">{{ errors.account_number }}</div>{% endif %}
+                  {% if record %}<div class="form-text small">Current: {{ record.masked_account_number }}. Re-enter to change.</div>{% endif %}
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Confirm Account Number <span class="text-danger">*</span></label>
+                  <input class="form-control{% if errors and errors.confirm_account_number %} is-invalid{% endif %}" type="text" name="confirm_account_number" value="{{ form_data.confirm_account_number if form_data else '' }}" maxlength="20" inputmode="numeric" autocomplete="off" required>
+                  {% if errors and errors.confirm_account_number %}<div class="invalid-feedback">{{ errors.confirm_account_number }}</div>{% endif %}
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">IFSC Code <span class="text-danger">*</span></label>
+                  <input class="form-control{% if errors and errors.ifsc_code %} is-invalid{% endif %}" type="text" name="ifsc_code" value="{{ form_data.ifsc_code if form_data else (record.ifsc_code if record else '') }}" maxlength="11" style="text-transform: uppercase;" required>
+                  {% if errors and errors.ifsc_code %}<div class="invalid-feedback">{{ errors.ifsc_code }}</div>{% endif %}
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Branch Name</label>
+                  <input class="form-control{% if errors and errors.branch_name %} is-invalid{% endif %}" type="text" name="branch_name" value="{{ form_data.branch_name if form_data else (record.branch_name if record else '') }}" maxlength="200">
+                  {% if errors and errors.branch_name %}<div class="invalid-feedback">{{ errors.branch_name }}</div>{% endif %}
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Account Type</label>
+                  <select class="form-select{% if errors and errors.account_type %} is-invalid{% endif %}" name="account_type">
+                    <option value="">Select type</option>
+                    {% for t in account_types %}
+                    <option value="{{ t }}" {% if (form_data.account_type if form_data else (record.account_type if record else '')) == t %}selected{% endif %}>{{ t }}</option>
+                    {% endfor %}
+                  </select>
+                  {% if errors and errors.account_type %}<div class="invalid-feedback">{{ errors.account_type }}</div>{% endif %}
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Bank Proof Document</label>
+                  <input class="form-control{% if errors and errors.bank_document %} is-invalid{% endif %}" type="file" name="bank_document" accept=".pdf,.jpg,.jpeg,.png">
+                  {% if errors and errors.bank_document %}<div class="invalid-feedback">{{ errors.bank_document }}</div>{% endif %}
+                  <div class="form-text small">Accepted: PDF, JPG, JPEG, PNG. Max 5 MB.
+                    {% if record and record.document_original_name %}Current: {{ record.document_original_name }}{% endif %}
+                  </div>
+                </div>
+              </div>
+              <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">{{ 'Update Bank Information' if record else 'Save Bank Information' }}</button>
+                {% if record %}
+                <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteBankModal">Delete</button>
+                {% endif %}
+              </div>
+            </form>
+          {% endif %}
+
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+          <h6 class="text-muted small text-uppercase mb-3">Status</h6>
+          <div class="mb-3">
+            <span class="metric-label small text-muted d-block">Bank Status</span>
+            <strong class="{% if bank_complete %}text-success{% elif record %}text-warning{% else %}text-secondary{% endif %}">
+              {% if bank_complete %}Complete{% elif record %}In Progress{% else %}Not Started{% endif %}
+            </strong>
+          </div>
+          <div class="mb-3">
+            <span class="metric-label small text-muted d-block">Account Number</span>
+            <strong>{{ record.masked_account_number if record else '—' }}</strong>
+          </div>
+          <div>
+            <span class="metric-label small text-muted d-block">Bank</span>
+            <strong>{{ record.bank_name if record else '—' }}</strong>
+          </div>
+        </div>
+      </div>
+      <div class="card border-0 shadow-sm">
+        <div class="card-body small text-secondary">
+          Your account number is encrypted at rest and only the last four digits are ever shown. Never share your full account number, PIN, or OTP.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if not view_as_hr and record %}
+  <div class="modal fade" id="deleteBankModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form method="post" action="{{ url_for('bank_information_delete') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="modal-header">
+            <h5 class="modal-title">Delete bank information</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <p class="mb-0">This removes your saved bank account details and any uploaded proof document. This cannot be undone.</p>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-danger">Delete</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

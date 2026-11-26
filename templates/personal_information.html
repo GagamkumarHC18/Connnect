@@ -1,0 +1,261 @@
+{% extends "base.html" %}
+{% block title %}Personal Information | CONNECT{% endblock %}
+{% block content %}
+<div class="container-fluid px-0">
+  <div class="mb-4">
+    <div class="eyebrow">PERSONAL INFORMATION</div>
+    <h1 class="h2 fw-bold">Personal Information</h1>
+    <p class="text-secondary mb-0">Manage your personal details. Required fields are marked with <span class="text-danger">*</span>.</p>
+  </div>
+
+  <!-- Completion Progress Circle -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <div class="d-flex align-items-center gap-4">
+        <div class="progress-circle" style="--pct: {{ completion }};">
+          <svg class="progress-ring" width="120" height="120">
+            <circle class="progress-ring__circle-bg" cx="60" cy="60" r="50"></circle>
+            <circle class="progress-ring__circle" cx="60" cy="60" r="50"></circle>
+          </svg>
+          <div class="progress-circle__label">
+            <span class="progress-circle__pct">{{ completion }}%</span>
+            <span class="progress-circle__text">Complete</span>
+          </div>
+        </div>
+        <div>
+          <h3 class="h5 mb-1">Section Completion</h3>
+          <div class="completion-list">
+            <div class="completion-item d-flex justify-content-between mb-2">
+              <span>Personal Information</span>
+              <span class="badge {% if completion >= 100 %}text-bg-success{% else %}text-bg-warning text-dark{% endif %}">{{ completion }}%</span>
+            </div>
+            <div class="completion-item d-flex justify-content-between mb-2">
+              <span>Identity Information</span>
+              <span class="badge text-bg-secondary">Coming Soon</span>
+            </div>
+            <div class="completion-item d-flex justify-content-between mb-2">
+              <span>Education Information</span>
+              <span class="badge {% if education_complete %}text-bg-success{% else %}text-bg-warning text-dark{% endif %}">{{ 'Complete' if education_complete else 'In Progress' }}</span>
+            </div>
+            <div class="completion-item d-flex justify-content-between mb-2">
+              <span>Experience Information</span>
+              <span class="badge {% if experience_complete %}text-bg-success{% else %}text-bg-warning text-dark{% endif %}">{{ 'Complete' if experience_complete else 'In Progress' }}</span>
+            </div>
+            <div class="completion-item d-flex justify-content-between mb-2">
+              <span>Bank Information</span>
+              <span class="badge {% if bank_complete %}text-bg-success{% else %}text-bg-warning text-dark{% endif %}">{{ 'Complete' if bank_complete else 'In Progress' }}</span>
+            </div>
+          </div>
+          <p class="small text-secondary mt-2">Completion is calculated from required fields only. Optional fields do not affect the percentage.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if view_as_hr %}
+    <div class="alert alert-info mb-3">
+      <span class="nav-glyph" aria-hidden="true">&#128202;</span> Viewing {{ user.full_name }}&rsquo;s personal information as HR Admin.
+    </div>
+  {% endif %}
+
+  <!-- Personal Information Form -->
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-transparent border-0 py-3">
+          <h5 class="card-title mb-0">Personal Details</h5>
+        </div>
+        <div class="card-body">
+          {% if not view_as_hr %}
+            <form method="post" action="{{ url_for('personal_information_save') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% else %}
+            <div class="personal-info-view">
+          {% endif %}
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Full Name <span class="text-danger">*</span></label>
+              <p class="form-control-plaintext">{{ user.full_name }}</p>
+              {% if not view_as_hr %}
+                <div class="form-text">Full name is taken from your account and cannot be changed here.</div>
+              {% endif %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Email Address <span class="text-danger">*</span></label>
+              <p class="form-control-plaintext">{{ user.email }}</p>
+              {% if not view_as_hr %}
+                <div class="form-text">Email address is taken from your account and cannot be changed here.</div>
+              {% endif %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Phone Number <span class="text-danger">*</span></label>
+              {% if not view_as_hr %}
+                <input class="form-control{% if errors and errors.pi_phone_number %} is-invalid{% endif %}" type="tel" name="pi_phone_number" value="{{ form_data.pi_phone_number if form_data else (pi.phone_number if pi else '') }}" maxlength="20" required>
+                {% if errors and errors.pi_phone_number %}<div class="invalid-feedback">{{ errors.pi_phone_number }}</div>{% endif %}
+              {% else %}
+                <p class="form-control-plaintext">{{ pi.phone_number if pi else 'Not provided' }}</p>
+              {% endif %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Date of Birth <span class="text-danger">*</span></label>
+              {% if not view_as_hr %}
+                <input class="form-control{% if errors and errors.pi_date_of_birth %} is-invalid{% endif %}" type="date" name="pi_date_of_birth" value="{{ form_data.pi_date_of_birth if form_data else (pi.date_of_birth.isoformat() if pi and pi.date_of_birth else '') }}" required>
+                {% if errors and errors.pi_date_of_birth %}<div class="invalid-feedback">{{ errors.pi_date_of_birth }}</div>{% endif %}
+              {% else %}
+                <p class="form-control-plaintext">{{ pi.date_of_birth.strftime('%d %b %Y') if pi and pi.date_of_birth else 'Not provided' }}</p>
+              {% endif %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Gender</label>
+              {% if not view_as_hr %}
+                <input class="form-control" type="text" name="pi_gender" value="{{ form_data.pi_gender if form_data else (pi.gender if pi else '') }}" maxlength="20">
+              {% else %}
+                <p class="form-control-plaintext">{{ pi.gender if pi and pi.gender else 'Not provided' }}</p>
+              {% endif %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Nationality</label>
+              {% if not view_as_hr %}
+                <input class="form-control" type="text" name="pi_nationality" value="{{ form_data.pi_nationality if form_data else (pi.nationality if pi else '') }}" maxlength="60">
+              {% else %}
+                <p class="form-control-plaintext">{{ pi.nationality if pi and pi.nationality else 'Not provided' }}</p>
+              {% endif %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Address <span class="text-danger">*</span></label>
+              {% if not view_as_hr %}
+                <input class="form-control{% if errors and errors.pi_address %} is-invalid{% endif %}" type="text" name="pi_address" value="{{ form_data.pi_address if form_data else (pi.address if pi else '') }}" maxlength="255" required>
+                {% if errors and errors.pi_address %}<div class="invalid-feedback">{{ errors.pi_address }}</div>{% endif %}
+              {% else %}
+                <p class="form-control-plaintext">{{ pi.address if pi else 'Not provided' }}</p>
+              {% endif %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">City <span class="text-danger">*</span></label>
+              {% if not view_as_hr %}
+                <input class="form-control{% if errors and errors.pi_city %} is-invalid{% endif %}" type="text" name="pi_city" value="{{ form_data.pi_city if form_data else (pi.city if pi else '') }}" maxlength="80" required>
+                {% if errors and errors.pi_city %}<div class="invalid-feedback">{{ errors.pi_city }}</div>{% endif %}
+              {% else %}
+                <p class="form-control-plaintext">{{ pi.city if pi else 'Not provided' }}</p>
+              {% endif %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">State <span class="text-danger">*</span></label>
+              {% if not view_as_hr %}
+                <input class="form-control{% if errors and errors.pi_state %} is-invalid{% endif %}" type="text" name="pi_state" value="{{ form_data.pi_state if form_data else (pi.state if pi else '') }}" maxlength="80" required>
+                {% if errors and errors.pi_state %}<div class="invalid-feedback">{{ errors.pi_state }}</div>{% endif %}
+              {% else %}
+                <p class="form-control-plaintext">{{ pi.state if pi else 'Not provided' }}</p>
+              {% endif %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">PIN Code <span class="text-danger">*</span></label>
+              {% if not view_as_hr %}
+                <input class="form-control{% if errors and errors.pi_pincode %} is-invalid{% endif %}" type="text" name="pi_pincode" value="{{ form_data.pi_pincode if form_data else (pi.pincode if pi else '') }}" maxlength="6" required>
+                {% if errors and errors.pi_pincode %}<div class="invalid-feedback">{{ errors.pi_pincode }}</div>{% endif %}
+                <div class="form-text">6-digit PIN code.</div>
+              {% else %}
+                <p class="form-control-plaintext">{{ pi.pincode if pi else 'Not provided' }}</p>
+              {% endif %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Emergency Contact Name</label>
+              {% if not view_as_hr %}
+                <input class="form-control" type="text" name="pi_emergency_contact_name" value="{{ form_data.pi_emergency_contact_name if form_data else (pi.emergency_contact_name if pi else '') }}" maxlength="120">
+              {% else %}
+                <p class="form-control-plaintext">{{ pi.emergency_contact_name if pi and pi.emergency_contact_name else 'Not provided' }}</p>
+              {% endif %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Emergency Contact Phone</label>
+              {% if not view_as_hr %}
+                <input class="form-control" type="tel" name="pi_emergency_contact_phone" value="{{ form_data.pi_emergency_contact_phone if form_data else (pi.emergency_contact_phone if pi else '') }}" maxlength="20">
+              {% else %}
+                <p class="form-control-plaintext">{{ pi.emergency_contact_phone if pi and pi.emergency_contact_phone else 'Not provided' }}</p>
+              {% endif %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Relationship</label>
+              {% if not view_as_hr %}
+                <input class="form-control" type="text" name="pi_relationship" value="{{ form_data.pi_relationship if form_data else (pi.relationship if pi else '') }}" maxlength="60">
+              {% else %}
+                <p class="form-control-plaintext">{{ pi.relationship if pi and pi.relationship else 'Not provided' }}</p>
+              {% endif %}
+            </div>
+          </div>
+
+          {% if not view_as_hr %}
+            <div class="mt-4">
+              <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#confirmSave">Save Changes</button>
+              <a href="{{ url_for('profile') }}" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+          {% else %}
+            </div>
+          {% endif %}
+
+          {% if not view_as_hr %}
+            <!-- Confirm Save Modal -->
+            <div class="modal fade" id="confirmSave" tabindex="-1" aria-hidden="true">
+              <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                  <div class="modal-header">
+                    <h5 class="modal-title">Save Personal Information</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                  </div>
+                  <div class="modal-body">
+                    Your personal information will be saved. Required fields have been validated.
+                  </div>
+                  <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+          <h6 class="text-muted small text-uppercase mb-3">Account Summary</h6>
+          <div class="mb-3">
+            <span class="badge text-bg-{% if user.is_active %}success{% else %}danger{% endif %} mb-1">{{ 'Active' if user.is_active else 'Inactive' }}</span>
+          </div>
+          <div class="mb-3">
+            <span class="metric-label small text-muted d-block">Role</span>
+            <strong>{{ role_label }}</strong>
+          </div>
+          <div class="mb-3">
+            <span class="metric-label small text-muted d-block">Employee ID</span>
+            <strong>{{ user.employee_id or 'Not assigned' }}</strong>
+          </div>
+          <div>
+            <span class="metric-label small text-muted d-block">Email Verified</span>
+            <strong class="{% if user.is_email_verified %}text-success{% else %}text-danger{% endif %}">{{ 'Verified' if user.is_email_verified else 'Pending' }}</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  // Animate progress circle
+  const circle = document.querySelector('.progress-ring__circle');
+  if (circle) {
+    const radius = circle.r.baseVal.value;
+    const circumference = radius * 2 * Math.PI;
+    const pct = parseInt(circle.parentElement.parentElement.style.getPropertyValue('--pct') || '0', 10) || 0;
+    const offset = circumference - (pct / 100) * circumference;
+    circle.style.strokeDasharray = circumference;
+    circle.style.strokeDashoffset = offset;
+  }
+});
+</script>
+{% endblock %}

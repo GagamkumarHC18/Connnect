@@ -63,8 +63,8 @@
       <div class="col-md-6"><div class="metric-box"><span class="metric-label">Email</span><strong>{{ user.email }}</strong></div></div>
       <div class="col-md-6"><div class="metric-box"><span class="metric-label">Phone</span><strong>{{ user.phone or '—' }}</strong></div></div>
       <div class="col-md-6"><div class="metric-box"><span class="metric-label">Designation</span><strong>{{ user.job_title or '—' }}</strong>{% if user.role in ('company_employee','contract_worker') %}<a class="btn btn-sm btn-outline-primary ms-2" href="{{ url_for('designation_management', user_id=user.id) }}">{{ 'Edit' if user.job_title else 'Add Designation' }}</a>{% endif %}</div></div>
-      <div class="col-md-6"><div class="metric-box"><span class="metric-label">Registration Date</span><strong>{{ user.created_at.strftime('%Y-%m-%d %H:%M') if user.created_at else '—' }}</strong></div></div>
-      <div class="col-md-6"><div class="metric-box"><span class="metric-label">Last Login</span><strong>{{ user.last_login_at.strftime('%Y-%m-%d %H:%M') if user.last_login_at else 'Never' }}</strong></div></div>
+      <div class="col-md-6"><div class="metric-box"><span class="metric-label">Registration Date</span><strong>{{ user.created_at|ist('%Y-%m-%d %H:%M') if user.created_at else '—' }}</strong></div></div>
+      <div class="col-md-6"><div class="metric-box"><span class="metric-label">Last Login</span><strong>{{ user.last_login_at|ist('%Y-%m-%d %H:%M') if user.last_login_at else 'Never' }}</strong></div></div>
       <div class="col-md-6"><div class="metric-box"><span class="metric-label">Email Verification</span><strong>{{ 'Verified' if user.is_email_verified else 'Pending' }}</strong></div></div>
     </div>
   </div>

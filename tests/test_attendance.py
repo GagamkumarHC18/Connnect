@@ -42,6 +42,18 @@ def attendance_client(attendance_app):
     return attendance_app.test_client()
 
 
+@pytest.fixture(autouse=True)
+def clear_rate_limit_state(attendance_app):
+    """Clear the in-memory rate limit state before each test."""
+    with attendance_app.app_context():
+        from modules.attendance.biometric_routes import _rate_limit_state
+        _rate_limit_state.clear()
+    yield
+    with attendance_app.app_context():
+        from modules.attendance.biometric_routes import _rate_limit_state
+        _rate_limit_state.clear()
+
+
 def add_user(app, role, suffix="a"):
     with app.app_context():
         user = User(
@@ -696,6 +708,283 @@ def test_punch_device_requires_auth_valid_timestamp_and_deduplicates_events(atte
         assert device.last_seen_at is not None and device.secret_hash != token and len(device.secret_hash) == 64
         assert PunchDeviceEvent.query.filter_by(device_id=device_id, accepted=True).count() == 2
         assert PunchDeviceSyncLog.query.filter_by(device_id=device_id, reason_code="stale_timestamp").count() == 1
+
+
+def test_face_rate_limit_four_failures_no_lockout(attendance_app, attendance_client, monkeypatch):
+    """Four genuine mismatches must NOT trigger lockout."""
+    from modules.attendance import biometric_routes
+
+    attendance_app.config["BIOMETRIC_ENCRYPTION_KEY"] = base64.urlsafe_b64encode(b"L" * 32).decode("ascii")
+    user_id = add_user(attendance_app, "company_employee", "rate-limit-4")
+    login_as(attendance_client, user_id, "company_employee")
+    monkeypatch.setattr(biometric_routes, "extract_embedding", lambda _: [0.125] * 128)
+
+    assert attendance_client.post("/api/biometric/consent", json={"consent": True}).status_code == 201
+    assert attendance_client.post("/api/biometric/face/enroll", data={"image": (BytesIO(b"frame"), "frame.jpg")}).status_code == 201
+
+    admin_id = add_user(attendance_app, "hr_admin", "rate-limit-4-admin")
+    login_as(attendance_client, admin_id, "hr_admin")
+    enrollment = next(row for row in attendance_client.get("/api/biometric/admin/enrollments").json["enrollments"] if row["user_id"] == user_id)
+    assert attendance_client.patch(f"/api/biometric/admin/enrollments/{enrollment['id']}", json={"decision": "approved"}).status_code == 200
+
+    login_as(attendance_client, user_id, "company_employee")
+    monkeypatch.setattr(biometric_routes, "compare_embeddings", lambda _ref, _probe: (0.1, False))
+
+    for i in range(4):
+        response = attendance_client.post("/api/biometric/face/verify", data={"image": (BytesIO(b"bad-face"), "frame.jpg")})
+        assert response.status_code == 401, f"Attempt {i+1} should be 401, got {response.status_code}"
+        assert response.json["verified"] is False
+        assert "retry_after_seconds" not in response.json
+
+
+def test_face_rate_limit_fifth_failure_returns_429(attendance_app, attendance_client, monkeypatch):
+    """Fifth genuine mismatch returns HTTP 429 with retry_after_seconds and Retry-After header."""
+    from modules.attendance import biometric_routes
+
+    attendance_app.config["BIOMETRIC_ENCRYPTION_KEY"] = base64.urlsafe_b64encode(b"F" * 32).decode("ascii")
+    user_id = add_user(attendance_app, "company_employee", "rate-limit-5")
+    login_as(attendance_client, user_id, "company_employee")
+    monkeypatch.setattr(biometric_routes, "extract_embedding", lambda _: [0.125] * 128)
+
+    assert attendance_client.post("/api/biometric/consent", json={"consent": True}).status_code == 201
+    assert attendance_client.post("/api/biometric/face/enroll", data={"image": (BytesIO(b"frame"), "frame.jpg")}).status_code == 201
+
+    admin_id = add_user(attendance_app, "hr_admin", "rate-limit-5-admin")
+    login_as(attendance_client, admin_id, "hr_admin")
+    enrollment = next(row for row in attendance_client.get("/api/biometric/admin/enrollments").json["enrollments"] if row["user_id"] == user_id)
+    assert attendance_client.patch(f"/api/biometric/admin/enrollments/{enrollment['id']}", json={"decision": "approved"}).status_code == 200
+
+    login_as(attendance_client, user_id, "company_employee")
+    monkeypatch.setattr(biometric_routes, "compare_embeddings", lambda _ref, _probe: (0.1, False))
+
+    for _ in range(4):
+        attendance_client.post("/api/biometric/face/verify", data={"image": (BytesIO(b"bad-face"), "frame.jpg")})
+
+    response = attendance_client.post("/api/biometric/face/verify", data={"image": (BytesIO(b"bad-face"), "frame.jpg")})
+    assert response.status_code == 429
+    assert "retry_after_seconds" in response.json
+    assert response.json["retry_after_seconds"] >= 290
+    assert "Retry-After" in response.headers
+    assert int(response.headers["Retry-After"]) >= 290
+
+
+def test_face_rate_limit_lockout_expires_after_five_minutes(attendance_app, attendance_client, monkeypatch):
+    """Lockout expires after five minutes; subsequent requests work again."""
+    from modules.attendance import biometric_routes
+    from datetime import timedelta
+
+    attendance_app.config["BIOMETRIC_ENCRYPTION_KEY"] = base64.urlsafe_b64encode(b"E" * 32).decode("ascii")
+    user_id = add_user(attendance_app, "company_employee", "rate-limit-expire")
+    login_as(attendance_client, user_id, "company_employee")
+    monkeypatch.setattr(biometric_routes, "extract_embedding", lambda _: [0.125] * 128)
+
+    assert attendance_client.post("/api/biometric/consent", json={"consent": True}).status_code == 201
+    assert attendance_client.post("/api/biometric/face/enroll", data={"image": (BytesIO(b"frame"), "frame.jpg")}).status_code == 201
+
+    admin_id = add_user(attendance_app, "hr_admin", "rate-limit-expire-admin")
+    login_as(attendance_client, admin_id, "hr_admin")
+    enrollment = next(row for row in attendance_client.get("/api/biometric/admin/enrollments").json["enrollments"] if row["user_id"] == user_id)
+    assert attendance_client.patch(f"/api/biometric/admin/enrollments/{enrollment['id']}", json={"decision": "approved"}).status_code == 200
+
+    login_as(attendance_client, user_id, "company_employee")
+    monkeypatch.setattr(biometric_routes, "compare_embeddings", lambda _ref, _probe: (0.1, False))
+
+    for _ in range(5):
+        attendance_client.post("/api/biometric/face/verify", data={"image": (BytesIO(b"bad-face"), "frame.jpg")})
+
+    # Verify locked
+    monkeypatch.setattr(biometric_routes, "compare_embeddings", lambda _ref, _probe: (0.9, True))
+    response = attendance_client.post("/api/biometric/face/verify", data={"image": (BytesIO(b"good-face"), "frame.jpg")})
+    assert response.status_code == 429
+
+    # Expire the lock by manipulating internal state
+    with attendance_app.app_context():
+        from modules.attendance.biometric_routes import _rate_limit_state
+        if user_id in _rate_limit_state:
+            test_now = attendance_app.attendance_test_clock["now"]
+            _rate_limit_state[user_id]["locked_until"] = test_now - timedelta(minutes=1)
+
+    # After expiry, should succeed
+    response = attendance_client.post("/api/biometric/face/verify", data={"image": (BytesIO(b"good-face"), "frame.jpg")})
+    assert response.status_code == 200
+    assert response.json["verified"] is True
+
+
+def test_face_rate_limit_invalid_images_do_not_count(attendance_app, attendance_client, monkeypatch):
+    """Invalid images (400) must not count toward the five failures."""
+    from modules.attendance import biometric_routes
+    from modules.attendance.face_engine import FaceInputError
+
+    attendance_app.config["BIOMETRIC_ENCRYPTION_KEY"] = base64.urlsafe_b64encode(b"I" * 32).decode("ascii")
+    user_id = add_user(attendance_app, "company_employee", "rate-limit-invalid")
+    login_as(attendance_client, user_id, "company_employee")
+    monkeypatch.setattr(biometric_routes, "extract_embedding", lambda _: [0.125] * 128)
+
+    assert attendance_client.post("/api/biometric/consent", json={"consent": True}).status_code == 201
+    assert attendance_client.post("/api/biometric/face/enroll", data={"image": (BytesIO(b"frame"), "frame.jpg")}).status_code == 201
+
+    admin_id = add_user(attendance_app, "hr_admin", "rate-limit-invalid-admin")
+    login_as(attendance_client, admin_id, "hr_admin")
+    enrollment = next(row for row in attendance_client.get("/api/biometric/admin/enrollments").json["enrollments"] if row["user_id"] == user_id)
+    assert attendance_client.patch(f"/api/biometric/admin/enrollments/{enrollment['id']}", json={"decision": "approved"}).status_code == 200
+
+    login_as(attendance_client, user_id, "company_employee")
+    monkeypatch.setattr(biometric_routes, "compare_embeddings", lambda _ref, _probe: (0.1, False))
+
+    # Clear any existing rate limit state for this user
+    with attendance_app.app_context():
+        from modules.attendance.biometric_routes import _rate_limit_state
+        _rate_limit_state.pop(user_id, None)
+
+    # Mock extract_embedding to raise FaceInputError for invalid images
+    call_count = {"count": 0}
+    def mock_extract_invalid(image_bytes):
+        call_count["count"] += 1
+        if call_count["count"] <= 3:
+            raise FaceInputError("Invalid image")
+        return [0.125] * 128
+    monkeypatch.setattr(biometric_routes, "extract_embedding", mock_extract_invalid)
+
+    # Three invalid images - should return 400, not count
+    for _ in range(3):
+        response = attendance_client.post("/api/biometric/face/verify", data={"image": (BytesIO(b"x" * 100), "tiny.jpg")})
+        assert response.status_code == 400
+        assert "retry_after_seconds" not in response.json
+
+    # Verify rate limit state is still clean
+    with attendance_app.app_context():
+        from modules.attendance.biometric_routes import _rate_limit_state
+        assert user_id not in _rate_limit_state or _rate_limit_state[user_id]["failures"] == 0
+
+    # Now genuine mismatches still need 5
+    monkeypatch.setattr(biometric_routes, "extract_embedding", lambda _: [0.125] * 128)
+    for i in range(4):
+        response = attendance_client.post("/api/biometric/face/verify", data={"image": (BytesIO(b"bad-face"), "frame.jpg")})
+        assert response.status_code == 401
+
+    response = attendance_client.post("/api/biometric/face/verify", data={"image": (BytesIO(b"bad-face"), "frame.jpg")})
+    assert response.status_code == 429
+
+
+def test_face_rate_limit_server_errors_do_not_count(attendance_app, attendance_client, monkeypatch):
+    """Server errors (503) must not count toward the five failures."""
+    from modules.attendance import biometric_routes
+
+    attendance_app.config["BIOMETRIC_ENCRYPTION_KEY"] = base64.urlsafe_b64encode(b"S" * 32).decode("ascii")
+    user_id = add_user(attendance_app, "company_employee", "rate-limit-server")
+    login_as(attendance_client, user_id, "company_employee")
+
+    assert attendance_client.post("/api/biometric/consent", json={"consent": True}).status_code == 201
+
+    # Remove key to force 503, but mock extract_embedding to succeed
+    monkeypatch.delenv("BIOMETRIC_ENCRYPTION_KEY", raising=False)
+    attendance_app.config["BIOMETRIC_ENCRYPTION_KEY"] = None
+    monkeypatch.setattr(biometric_routes, "extract_embedding", lambda _: [0.125] * 128)
+
+    # Multiple server errors should not count - need a fresh user without existing enrollment
+    server_user_id = add_user(attendance_app, "company_employee", "rate-limit-server-err")
+    login_as(attendance_client, server_user_id, "company_employee")
+    assert attendance_client.post("/api/biometric/consent", json={"consent": True}).status_code == 201
+
+    for _ in range(5):
+        response = attendance_client.post("/api/biometric/face/enroll", data={"image": (BytesIO(b"frame"), "frame.jpg")})
+        assert response.status_code == 503
+        assert "retry_after_seconds" not in response.json
+
+    # Restore key and enroll the original user
+    attendance_app.config["BIOMETRIC_ENCRYPTION_KEY"] = base64.urlsafe_b64encode(b"S" * 32).decode("ascii")
+    login_as(attendance_client, user_id, "company_employee")
+    assert attendance_client.post("/api/biometric/face/enroll", data={"image": (BytesIO(b"frame"), "frame.jpg")}).status_code == 201
+
+    admin_id = add_user(attendance_app, "hr_admin", "rate-limit-server-admin")
+    login_as(attendance_client, admin_id, "hr_admin")
+    enrollment = next(row for row in attendance_client.get("/api/biometric/admin/enrollments").json["enrollments"] if row["user_id"] == user_id)
+    assert attendance_client.patch(f"/api/biometric/admin/enrollments/{enrollment['id']}", json={"decision": "approved"}).status_code == 200
+
+    login_as(attendance_client, user_id, "company_employee")
+    monkeypatch.setattr(biometric_routes, "compare_embeddings", lambda _ref, _probe: (0.1, False))
+
+    # Still need 5 genuine failures
+    for _ in range(4):
+        response = attendance_client.post("/api/biometric/face/verify", data={"image": (BytesIO(b"bad-face"), "frame.jpg")})
+        assert response.status_code == 401
+
+    response = attendance_client.post("/api/biometric/face/verify", data={"image": (BytesIO(b"bad-face"), "frame.jpg")})
+    assert response.status_code == 429
+
+
+def test_face_rate_limit_successful_verification_resets_failures(attendance_app, attendance_client, monkeypatch):
+    """A successful verification resets the failure counter."""
+    from modules.attendance import biometric_routes
+
+    attendance_app.config["BIOMETRIC_ENCRYPTION_KEY"] = base64.urlsafe_b64encode(b"R" * 32).decode("ascii")
+    user_id = add_user(attendance_app, "company_employee", "rate-limit-reset")
+    login_as(attendance_client, user_id, "company_employee")
+    monkeypatch.setattr(biometric_routes, "extract_embedding", lambda _: [0.125] * 128)
+
+    assert attendance_client.post("/api/biometric/consent", json={"consent": True}).status_code == 201
+    assert attendance_client.post("/api/biometric/face/enroll", data={"image": (BytesIO(b"frame"), "frame.jpg")}).status_code == 201
+
+    admin_id = add_user(attendance_app, "hr_admin", "rate-limit-reset-admin")
+    login_as(attendance_client, admin_id, "hr_admin")
+    enrollment = next(row for row in attendance_client.get("/api/biometric/admin/enrollments").json["enrollments"] if row["user_id"] == user_id)
+    assert attendance_client.patch(f"/api/biometric/admin/enrollments/{enrollment['id']}", json={"decision": "approved"}).status_code == 200
+
+    login_as(attendance_client, user_id, "company_employee")
+    monkeypatch.setattr(biometric_routes, "compare_embeddings", lambda _ref, _probe: (0.1, False))
+
+    # Three failures
+    for _ in range(3):
+        response = attendance_client.post("/api/biometric/face/verify", data={"image": (BytesIO(b"bad-face"), "frame.jpg")})
+        assert response.status_code == 401
+
+    # Successful verification
+    monkeypatch.setattr(biometric_routes, "compare_embeddings", lambda _ref, _probe: (0.9, True))
+    response = attendance_client.post("/api/biometric/face/verify", data={"image": (BytesIO(b"good-face"), "frame.jpg")})
+    assert response.status_code == 200
+    assert response.json["verified"] is True
+
+    # Failures reset - need 5 more to lock
+    monkeypatch.setattr(biometric_routes, "compare_embeddings", lambda _ref, _probe: (0.1, False))
+    for _ in range(4):
+        response = attendance_client.post("/api/biometric/face/verify", data={"image": (BytesIO(b"bad-face"), "frame.jpg")})
+        assert response.status_code == 401
+
+    response = attendance_client.post("/api/biometric/face/verify", data={"image": (BytesIO(b"bad-face"), "frame.jpg")})
+    assert response.status_code == 429
+
+
+def test_face_rate_limit_locked_user_cannot_punch(attendance_app, attendance_client, monkeypatch):
+    """A locked user cannot record attendance even with a valid face."""
+    from modules.attendance import biometric_routes
+
+    attendance_app.config["BIOMETRIC_ENCRYPTION_KEY"] = base64.urlsafe_b64encode(b"K" * 32).decode("ascii")
+    user_id = add_user(attendance_app, "company_employee", "rate-limit-locked")
+    login_as(attendance_client, user_id, "company_employee")
+    monkeypatch.setattr(biometric_routes, "extract_embedding", lambda _: [0.125] * 128)
+
+    assert attendance_client.post("/api/biometric/consent", json={"consent": True}).status_code == 201
+    assert attendance_client.post("/api/biometric/face/enroll", data={"image": (BytesIO(b"frame"), "frame.jpg")}).status_code == 201
+
+    admin_id = add_user(attendance_app, "hr_admin", "rate-limit-locked-admin")
+    login_as(attendance_client, admin_id, "hr_admin")
+    enrollment = next(row for row in attendance_client.get("/api/biometric/admin/enrollments").json["enrollments"] if row["user_id"] == user_id)
+    assert attendance_client.patch(f"/api/biometric/admin/enrollments/{enrollment['id']}", json={"decision": "approved"}).status_code == 200
+
+    login_as(attendance_client, user_id, "company_employee")
+    monkeypatch.setattr(biometric_routes, "compare_embeddings", lambda _ref, _probe: (0.1, False))
+
+    # Trigger lockout
+    for _ in range(5):
+        attendance_client.post("/api/biometric/face/verify", data={"image": (BytesIO(b"bad-face"), "frame.jpg")})
+
+    # Now try with valid face - should still get 429
+    monkeypatch.setattr(biometric_routes, "compare_embeddings", lambda _ref, _probe: (0.9, True))
+    response = attendance_client.post("/api/biometric/face/verify", data={"image": (BytesIO(b"good-face"), "frame.jpg")})
+    assert response.status_code == 429
+    assert "retry_after_seconds" in response.json
+    # 429 response from rate limit check does not include "verified" field
+    assert "verified" not in response.json
 
 
 def test_attendance_write_requires_csrf_token():

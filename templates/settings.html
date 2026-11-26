@@ -10,6 +10,7 @@
     <div class="col-sm-6 col-xl-4"><a class="settings-card" href="{{ url_for('settings.notifications') }}"><span class="settings-icon">&#128276;</span><strong>Notifications</strong><span>Choose the updates you want to receive.</span></a></div>
     <div class="col-sm-6 col-xl-4"><a class="settings-card" href="{{ url_for('settings.privacy') }}"><span class="settings-icon">&#128737;</span><strong>Privacy and security</strong><span>Review your security and face consent.</span></a></div>
     {% if user.role == 'hr_admin' %}<div class="col-sm-6 col-xl-4"><a class="settings-card" href="{{ url_for('settings.activity') }}"><span class="settings-icon">&#128337;</span><strong>Device and login activity</strong><span>See recent sign-ins to your account.</span></a></div>{% endif %}
+    {% if user.role == 'hr_admin' %}<div class="col-sm-6 col-xl-4"><a class="settings-card" href="{{ url_for('hr_attendance') }}#attendance-settings"><span class="settings-icon">&#128197;</span><strong>Attendance Configuration</strong><span>Standard daily hours and manual fallback.</span></a></div>{% endif %}
     <div class="col-sm-6 col-xl-4"><a class="settings-card" href="{{ url_for('settings.help_page') }}"><span class="settings-icon">&#10067;</span><strong>Help and support</strong><span>Find simple answers or contact your team.</span></a></div>
   </div>
 </div>
