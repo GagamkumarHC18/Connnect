@@ -61,16 +61,9 @@
       {% endif %}
         {% set ep = request.endpoint %}
         {% set pi_active = ep in ('personal_information', 'personal_information_by_id') %}
-        <button class="sidebar-nav-item sidebar-section-toggle" type="button" aria-expanded="{{ 'true' if pi_active else 'false' }}" aria-controls="personal-info-submenu">
-          <span class="nav-glyph"><i class="ti ti-address-book" aria-hidden="true"></i></span><span>Personal Information</span><span class="section-arrow"><i class="ti ti-chevron-down" aria-hidden="true"></i></span>
-        </button>
-        <div class="sidebar-submenu{% if not pi_active %} closed{% endif %}" id="personal-info-submenu" aria-hidden="{{ 'true' if not pi_active else 'false' }}">
-          <a href="{{ url_for('personal_information') }}" class="{% if ep == 'personal_information' or ep == 'personal_information_by_id' %}active{% endif %}"><span class="nav-glyph"><i class="ti ti-user" aria-hidden="true"></i></span><span>Personal Information</span></a>
-          <a href="{{ url_for('identity_information') }}" class="{% if ep == 'identity_information' or ep == 'identity_information_by_id' %}active{% endif %}"><span class="nav-glyph"><i class="ti ti-key" aria-hidden="true"></i></span><span>Identity Information</span></a>
-          <a href="{{ url_for('education_information') }}" class="{% if ep == 'education_information' or ep == 'education_information_by_id' or ep == 'education_information_save' or ep == 'education_information_edit' or ep == 'education_information_delete' %}active{% endif %}"><span class="nav-glyph"><i class="ti ti-school" aria-hidden="true"></i></span><span>Education Information</span></a>
-          <a href="{{ url_for('experience_information') }}" class="{% if ep == 'experience_information' or ep == 'experience_information_by_id' or ep == 'experience_information_save' or ep == 'experience_information_edit' or ep == 'experience_information_delete' %}active{% endif %}"><span class="nav-glyph"><i class="ti ti-briefcase" aria-hidden="true"></i></span><span>Experience Information</span></a>
-          <a href="{{ url_for('bank_information') }}" class="{% if ep == 'bank_information' or ep == 'bank_information_by_id' or ep == 'bank_information_save' or ep == 'bank_information_delete' %}active{% endif %}"><span class="nav-glyph"><i class="ti ti-building-bank" aria-hidden="true"></i></span><span>Bank Information</span></a>
-        </div>
+        {% if session.get('role') != 'hr_admin' %}
+        <a href="{{ url_for('personal_information') }}" class="{% if pi_active %}active{% endif %}"><span class="nav-glyph"><i class="ti ti-address-book" aria-hidden="true"></i></span><span>Personal Information</span></a>
+        {% endif %}
         <a href="{{ url_for('settings.home') }}"><span class="nav-glyph" aria-hidden="true"><i class="ti ti-settings"></i></span><span>Settings</span></a>
     </nav>
     <div class="sidebar-footer"><span class="status-dot"></span> CONNECT workforce platform</div>
@@ -86,7 +79,7 @@
 <header class="public-topbar"><div class="public-topbar-inner"><a class="sidebar-brand" href="{{ url_for('home') }}"><span class="brand-mark">C</span><span>CONNECT<small>Workforce</small></span></a><div class="public-topbar-actions"><a href="{{ url_for('portal_selection') }}" class="btn btn-sm btn-outline-primary">Choose a portal</a></div></div></header>
 <main class="public-page-content">
 {% endif %}
-{% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}<div class="alert alert-{{ category }} alert-dismissible fade show connect-alert" role="alert">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>{% endfor %}{% endwith %}
+{% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}<div class="alert alert-{{ category }} alert-dismissible fade show connect-alert{% if message == 'You have been logged out.' %} connect-alert-logout{% endif %}" role="alert">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>{% endfor %}{% endwith %}
 {% block content %}{% endblock %}
 </main>
 {% if session.get('user_id') %}</div></div>{% endif %}

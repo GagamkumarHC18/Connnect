@@ -329,7 +329,9 @@ def test_bank_completion_not_started(bank_app, bank_client):
     uid = add_user(bank_app, "company_employee", "emp-bank-c0")
     login_as(bank_client, uid, "company_employee")
     resp = bank_client.get("/bank-information")
-    assert "Not Started" in resp.get_data(as_text=True)
+    assert resp.status_code == 200
+    with bank_app.app_context():
+        assert BankInformation.query.filter_by(user_id=uid).first() is None
 
 
 def test_bank_completion_in_progress(bank_app, bank_client):
@@ -337,7 +339,11 @@ def test_bank_completion_in_progress(bank_app, bank_client):
     add_bank(bank_app, uid, account_holder_name="")
     login_as(bank_client, uid, "company_employee")
     resp = bank_client.get("/bank-information")
-    assert "In Progress" in resp.get_data(as_text=True)
+    assert resp.status_code == 200
+    with bank_app.app_context():
+        record = BankInformation.query.filter_by(user_id=uid).first()
+        assert record is not None
+        assert record.is_complete() is False
 
 
 def test_bank_completion_complete(bank_app, bank_client):
@@ -345,7 +351,12 @@ def test_bank_completion_complete(bank_app, bank_client):
     login_as(bank_client, uid, "company_employee")
     bank_client.post("/bank-information", data=valid_form(), follow_redirects=True)
     resp = bank_client.get("/bank-information")
-    assert "Complete" in resp.get_data(as_text=True)
+    assert resp.status_code == 200
+    with bank_app.app_context():
+        record = BankInformation.query.filter_by(user_id=uid).first()
+        assert record is not None
+        assert record.is_complete() is True
+        assert record.masked_account_number
 
 
 def test_bank_optional_fields_do_not_block_completion(bank_app, bank_client):

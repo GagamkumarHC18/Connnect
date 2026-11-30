@@ -29,24 +29,6 @@
     </div>
     <section class="border rounded p-3 mb-3" aria-labelledby="registration-biometric-heading"><h2 class="h6 fw-bold" id="registration-biometric-heading">Biometric Registration</h2><label class="form-check mb-2"><input class="form-check-input" type="radio" name="biometric_method" value="face" checked><span class="form-check-label"><strong>Register Face</strong><span class="d-block small text-secondary">After email verification, capture your face and send it for one-time HR approval.</span></span></label><label class="form-check text-secondary"><input class="form-check-input" type="radio" value="device" disabled><span class="form-check-label"><strong>Register Fingerprint / Supported Device Authentication</strong><span class="d-block small">Not available here: no compatible browser authenticator or fingerprint reader is configured. Ask HR about a connected attendance device.</span></span></label></section>
 
-    <section class="border rounded p-3 mb-3" aria-labelledby="registration-pi-heading"><h2 class="h6 fw-bold" id="registration-pi-heading">Personal Information</h2>
-      <div class="row g-3">
-        <div class="col-md-6"><label class="form-label">Phone Number <span class="text-danger">*</span></label><input class="form-control" type="tel" name="pi_phone_number" value="{{ form_data.pi_phone_number if form_data else '' }}" maxlength="20" required></div>
-        <div class="col-md-6"><label class="form-label">Date of Birth <span class="text-danger">*</span></label><input class="form-control" type="date" name="pi_date_of_birth" value="{{ form_data.pi_date_of_birth if form_data else '' }}" required></div>
-        <div class="col-md-6"><label class="form-label">Gender</label><input class="form-control" type="text" name="pi_gender" value="{{ form_data.pi_gender if form_data else '' }}" maxlength="20"></div>
-        <div class="col-md-6"><label class="form-label">Nationality</label><input class="form-control" type="text" name="pi_nationality" value="{{ form_data.pi_nationality if form_data else '' }}" maxlength="60"></div>
-        <div class="col-md-6"><label class="form-label">Address <span class="text-danger">*</span></label><input class="form-control" type="text" name="pi_address" value="{{ form_data.pi_address if form_data else '' }}" maxlength="255" required></div>
-        <div class="col-md-6"><label class="form-label">City <span class="text-danger">*</span></label><input class="form-control" type="text" name="pi_city" value="{{ form_data.pi_city if form_data else '' }}" maxlength="80" required></div>
-        <div class="col-md-6"><label class="form-label">State <span class="text-danger">*</span></label><input class="form-control" type="text" name="pi_state" value="{{ form_data.pi_state if form_data else '' }}" maxlength="80" required></div>
-        <div class="col-md-6"><label class="form-label">PIN Code <span class="text-danger">*</span></label><input class="form-control" type="text" name="pi_pincode" value="{{ form_data.pi_pincode if form_data else '' }}" maxlength="6" required><div class="form-text">6-digit PIN code.</div></div>
-        <div class="col-md-6"><label class="form-label">PAN Number <span class="text-danger">*</span></label><input class="form-control" type="text" name="pan_number" value="{{ form_data.pan_number if form_data else '' }}" maxlength="10" required><div class="form-text">Format: ABCDE1234F</div></div>
-        <div class="col-md-6"><label class="form-label">PAN Holder Name <span class="text-danger">*</span></label><input class="form-control" type="text" name="pan_name" value="{{ form_data.pan_name if form_data else '' }}" maxlength="120" required><div class="form-text">Exactly as printed on your PAN card.</div></div>
-        <div class="col-md-6"><label class="form-label">Emergency Contact Name</label><input class="form-control" type="text" name="pi_emergency_contact_name" value="{{ form_data.pi_emergency_contact_name if form_data else '' }}" maxlength="120"></div>
-        <div class="col-md-6"><label class="form-label">Emergency Contact Phone</label><input class="form-control" type="tel" name="pi_emergency_contact_phone" value="{{ form_data.pi_emergency_contact_phone if form_data else '' }}" maxlength="20"></div>
-        <div class="col-md-6"><label class="form-label">Relationship</label><input class="form-control" type="text" name="pi_relationship" value="{{ form_data.pi_relationship if form_data else '' }}" maxlength="60"></div>
-      </div>
-      <div class="form-text small text-secondary">Required fields are marked with <span class="text-danger">*</span>. Your details will be reviewed by HR as part of your registration approval.</div>
-    </section>
     <button class="btn btn-primary w-100">Create account</button>
   </form>
   <p class="mt-3 mb-0 small">Already registered? <a href="{{ url_for('registration_status') }}">Check your request status</a></p>

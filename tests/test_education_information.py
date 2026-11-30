@@ -318,8 +318,8 @@ def test_education_complete_status(education_app, education_client):
     # No records yet - not complete
     resp = education_client.get("/education-information")
     assert resp.status_code == 200
-    html = resp.get_data(as_text=True)
-    assert "In Progress" in html
+    with education_app.app_context():
+        assert EducationInformation.query.filter_by(user_id=uid).count() == 0
 
     # Add complete record
     education_client.post("/education-information", data={
@@ -333,8 +333,10 @@ def test_education_complete_status(education_app, education_client):
 
     resp = education_client.get("/education-information")
     assert resp.status_code == 200
-    html = resp.get_data(as_text=True)
-    assert "Complete" in html
+    with education_app.app_context():
+        record = EducationInformation.query.filter_by(user_id=uid).order_by(EducationInformation.created_at.desc()).first()
+        assert record is not None
+        assert record.is_complete() is True
 
 
 # ---------------------------------------------------------------------------

@@ -612,23 +612,25 @@ def test_profile_view_and_own_update(app, client):
     assert profile.status_code == 200
     assert "Profile Owner" in profile.get_data(as_text=True)
     assert "profile@example.com" in profile.get_data(as_text=True)
-    assert "name=\"full_name\"" in profile.get_data(as_text=True)
-    assert "name=\"email\"" not in profile.get_data(as_text=True)
-    assert "name=\"role\"" not in profile.get_data(as_text=True)
+    html = profile.get_data(as_text=True)
+    assert "name=\"full_name\"" not in html  # full name is read-only
+    assert "name=\"email\"" not in html
+    assert "name=\"role\"" not in html
 
     updated = client.post("/profile", data={
-        "full_name": "Updated Owner",
         "phone": "5559876543",
         "csrf_token": "invalid"
     }, follow_redirects=True)
     assert updated.status_code == 200
-    assert "Profile updated successfully." in updated.get_data(as_text=True)
-    assert "Updated Owner" in updated.get_data(as_text=True)
-    assert "5559876543" in updated.get_data(as_text=True)
+    updated_html = updated.get_data(as_text=True)
+    assert "Profile updated successfully." in updated_html
+    assert "Profile Owner" in updated_html
+    assert "Updated Owner" not in updated_html
+    assert "5559876543" in updated_html
 
     with app.app_context():
         user = User.query.filter_by(email="profile@example.com").first()
-        assert user.full_name == "Updated Owner"
+        assert user.full_name == "Profile Owner"
         assert user.phone == "5559876543"
 
 

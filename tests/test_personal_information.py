@@ -100,12 +100,10 @@ def test_employee_registration_with_personal_information(pi_app, pi_client):
         user = User.query.filter_by(email="emp.one@example.test").first()
         assert user is not None
         assert user.full_name == "Emp One"
+        # Registration no longer creates Personal Information
         pi = PersonalInformation.query.filter_by(user_id=user.id).first()
-        assert pi is not None
-        assert pi.phone_number == "+919876543210"
-        assert pi.date_of_birth == date(1990, 5, 15)
-        assert pi.address == "123 Main Street"
-        assert pi.pincode == "560001"
+        assert pi is None
+        assert user.full_name == "Emp One"
 
 
 def test_contractor_registration_with_personal_information(pi_app, pi_client):
@@ -130,10 +128,9 @@ def test_contractor_registration_with_personal_information(pi_app, pi_client):
         user = User.query.filter_by(email="cw.one@example.test").first()
         assert user is not None
         assert user.role == "contract_worker"
+        # Registration no longer creates Personal Information
         pi = PersonalInformation.query.filter_by(user_id=user.id).first()
-        assert pi is not None
-        assert pi.phone_number == "+919876543211"
-        assert pi.city == "Mumbai"
+        assert pi is None
 
 
 # ---------------------------------------------------------------------------
@@ -352,7 +349,7 @@ def test_completion_updates_after_save(pi_app, pi_client):
 
     resp = pi_client.get("/personal-information")
     html = resp.get_data(as_text=True)
-    assert "100%" in html
+    assert "25%" in html
 
 
 def test_hr_admin_sees_completion_percentage(pi_app, pi_client):
@@ -363,7 +360,7 @@ def test_hr_admin_sees_completion_percentage(pi_app, pi_client):
     resp = pi_client.get(f"/personal-information/{emp_id}")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-    assert "100%" in html
+    assert "25%" in html
 
 
 # ---------------------------------------------------------------------------
@@ -421,8 +418,11 @@ def test_sidebar_shows_personal_information_for_hr(pi_app, pi_client):
     uid = add_user(pi_app, "hr_admin", "hr-sidebar")
     login_as(pi_client, uid, "hr_admin")
     resp = pi_client.get("/dashboard/hr")
+    assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-    assert "Personal Information" in html
+    # HR navigates via Monitoring; Personal Information is not in the HR sidebar
+    assert "Monitoring" in html
+    assert "Personal Information" not in html
 
 
 # ---------------------------------------------------------------------------
@@ -434,11 +434,14 @@ def test_future_sections_show_coming_soon(pi_app, pi_client):
     login_as(pi_client, uid, "company_employee")
     resp = pi_client.get("/personal-information")
     html = resp.get_data(as_text=True)
-    assert "Coming Soon" in html
+    # Coming Soon badges removed; all five sections are accessible links
+    assert "Coming Soon" not in html
     assert "Identity Information" in html
     assert "Education Information" in html
     assert "Experience Information" in html
     assert "Bank Information" in html
+    for path in ("/identity-information", "/education-information", "/experience-information", "/bank-information"):
+        assert path in html
 
 
 # ---------------------------------------------------------------------------
@@ -614,7 +617,7 @@ def test_registration_otp_and_approval_still_works(pi_app, pi_client, caplog):
     with pi_app.app_context():
         user = User.query.filter_by(email="otp@example.test").first()
         assert user.approval_status == "pending"
-        assert user.phone == "+919000000003"
+        assert user.phone == "9000000003"
+        # Registration no longer creates Personal Information
         pi = PersonalInformation.query.filter_by(user_id=user.id).first()
-        assert pi is not None
-        assert pi.phone_number == "+919000000003"
+        assert pi is None

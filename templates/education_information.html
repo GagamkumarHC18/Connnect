@@ -8,50 +8,6 @@
     <p class="text-secondary mb-0">Manage your education records. Required fields are marked with <span class="text-danger">*</span>.</p>
   </div>
 
-  <!-- Completion Progress Circle -->
-  <div class="card border-0 shadow-sm mb-4">
-    <div class="card-body">
-      <div class="d-flex align-items-center gap-4">
-        <div class="progress-circle" style="--pct: {{ '100' if education_complete else '0' }};">
-          <svg class="progress-ring" width="120" height="120">
-            <circle class="progress-ring__circle-bg" cx="60" cy="60" r="50"></circle>
-            <circle class="progress-ring__circle" cx="60" cy="60" r="50"></circle>
-          </svg>
-          <div class="progress-circle__label">
-            <span class="progress-circle__pct">{{ '100' if education_complete else '0' }}%</span>
-            <span class="progress-circle__text">Complete</span>
-          </div>
-        </div>
-        <div>
-          <h3 class="h5 mb-1">Section Completion</h3>
-          <div class="completion-list">
-            <div class="completion-item d-flex justify-content-between mb-2">
-              <span>Personal Information</span>
-              <span class="badge text-bg-secondary">Coming Soon</span>
-            </div>
-            <div class="completion-item d-flex justify-content-between mb-2">
-              <span>Identity Information</span>
-              <span class="badge text-bg-secondary">Coming Soon</span>
-            </div>
-            <div class="completion-item d-flex justify-content-between mb-2">
-              <span>Education Information</span>
-              <span class="badge {% if education_complete %}text-bg-success{% else %}text-bg-warning text-dark{% endif %}">{{ 'Complete' if education_complete else 'In Progress' }}</span>
-            </div>
-            <div class="completion-item d-flex justify-content-between mb-2">
-              <span>Experience Information</span>
-              <span class="badge {% if experience_complete %}text-bg-success{% else %}text-bg-warning text-dark{% endif %}">{{ 'Complete' if experience_complete else 'In Progress' }}</span>
-            </div>
-            <div class="completion-item d-flex justify-content-between mb-2">
-              <span>Bank Information</span>
-              <span class="badge {% if bank_complete %}text-bg-success{% else %}text-bg-warning text-dark{% endif %}">{{ 'Complete' if bank_complete else 'In Progress' }}</span>
-            </div>
-          </div>
-          <p class="small text-secondary mt-2">A record is complete when all required fields are filled. Optional certificate upload does not affect completion.</p>
-        </div>
-      </div>
-    </div>
-  </div>
-
   {% if view_as_hr %}
     <div class="alert alert-info mb-3">
       <span class="nav-glyph" aria-hidden="true">&#128202;</span> Viewing {{ user.full_name }}&rsquo;s education records as HR Admin.
@@ -137,12 +93,6 @@
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-body">
           <h6 class="text-muted small text-uppercase mb-3">Status</h6>
-          <div class="mb-3">
-            <span class="metric-label small text-muted d-block">Education Status</span>
-            <strong class="{% if education_complete %}text-success{% else %}text-warning{% endif %}">
-              {% if education_complete %}Complete{% else %}In Progress{% endif %}
-            </strong>
-          </div>
           <div class="mb-3">
             <span class="metric-label small text-muted d-block">Total Records</span>
             <strong>{{ records | length }}</strong>

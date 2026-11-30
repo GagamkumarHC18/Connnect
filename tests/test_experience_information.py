@@ -499,7 +499,8 @@ def test_experience_completion_not_started(experience_app, experience_client):
     login_as(experience_client, uid, "company_employee")
     resp = experience_client.get("/experience-information")
     assert resp.status_code == 200
-    assert "Not Started" in resp.get_data(as_text=True)
+    with experience_app.app_context():
+        assert ExperienceInformation.query.filter_by(user_id=uid).count() == 0
 
 
 def test_experience_completion_completed(experience_app, experience_client):
@@ -518,7 +519,7 @@ def test_experience_unsaved_form_does_not_count(experience_app, experience_clien
     with experience_app.app_context():
         assert ExperienceInformation.query.filter_by(user_id=uid).count() == 0
     resp = experience_client.get("/experience-information")
-    assert "Not Started" in resp.get_data(as_text=True)
+    assert resp.status_code == 200
 
 
 def test_experience_invalid_record_does_not_count(experience_app, experience_client):
@@ -527,8 +528,11 @@ def test_experience_invalid_record_does_not_count(experience_app, experience_cli
     add_experience(experience_app, uid, end_date=None, currently_working=False)
     login_as(experience_client, uid, "company_employee")
     resp = experience_client.get("/experience-information")
-    html = resp.get_data(as_text=True)
-    assert "In Progress" in html
+    assert resp.status_code == 200
+    with experience_app.app_context():
+        record = ExperienceInformation.query.filter_by(user_id=uid).first()
+        assert record is not None
+        assert record.is_complete() is False
 
 
 def test_experience_optional_document_does_not_affect_completion(experience_app, experience_client):

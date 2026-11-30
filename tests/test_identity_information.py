@@ -158,100 +158,115 @@ def test_pan_hash_deterministic(identity_app):
 # Registration: mandatory PAN
 # ---------------------------------------------------------------------------
 
-def test_employee_registration_requires_pan(identity_app, identity_client):
-    response = identity_client.post("/register/company_employee", data={
-        "full_name": "Emp No PAN", "email": "emp-nopan@example.test",
-        "phone": "9000000010", "password": "StrongPass123", "confirm_password": "StrongPass123",
-        "pi_phone_number": "+919000000010", "pi_date_of_birth": "1990-01-01",
-        "pi_address": "123 Street", "pi_city": "City", "pi_state": "State", "pi_pincode": "110001",
-    }, follow_redirects=True)
-    assert response.status_code == 200
+def _save_identity(client, pan_number, pan_name):
+    return client.post(
+        "/identity-information",
+        data={"pan_number": pan_number, "pan_name": pan_name},
+        follow_redirects=False,
+    )
+
+
+def test_identity_requires_pan_employee(identity_app, identity_client):
+    uid = add_user(identity_app, "company_employee", "emp-nopan")
+    login_as(identity_client, uid, "company_employee")
+    response = _save_identity(identity_client, "", "Emp No PAN")
+    assert response.status_code == 400
     assert "PAN number is required" in response.get_data(as_text=True)
+    with identity_app.app_context():
+        assert IdentityInformation.query.filter_by(user_id=uid).first() is None
 
 
-def test_contractor_registration_requires_pan(identity_app, identity_client):
-    response = identity_client.post("/register/contract_worker", data={
-        "full_name": "CW No PAN", "email": "cw-nopan@example.test",
-        "phone": "9000000011", "password": "StrongPass123", "confirm_password": "StrongPass123",
-        "pi_phone_number": "+919000000011", "pi_date_of_birth": "1990-01-01",
-        "pi_address": "123 Street", "pi_city": "City", "pi_state": "State", "pi_pincode": "110001",
-    }, follow_redirects=True)
-    assert response.status_code == 200
+def test_identity_requires_pan_contractor(identity_app, identity_client):
+    uid = add_user(identity_app, "contract_worker", "cw-nopan")
+    login_as(identity_client, uid, "contract_worker")
+    response = _save_identity(identity_client, "", "CW No PAN")
+    assert response.status_code == 400
     assert "PAN number is required" in response.get_data(as_text=True)
+    with identity_app.app_context():
+        assert IdentityInformation.query.filter_by(user_id=uid).first() is None
 
 
-def test_registration_rejects_invalid_pan_format(identity_app, identity_client):
-    response = identity_client.post("/register/company_employee", data={
-        "full_name": "Emp Bad PAN", "email": "emp-badpan@example.test",
-        "phone": "9000000012", "password": "StrongPass123", "confirm_password": "StrongPass123",
-        "pi_phone_number": "+919000000012", "pi_date_of_birth": "1990-01-01",
-        "pi_address": "123 Street", "pi_city": "City", "pi_state": "State", "pi_pincode": "110001",
-        "pan_number": "invalid", "pan_name": "Emp Bad PAN",
-    }, follow_redirects=True)
-    assert response.status_code == 200
+def test_identity_rejects_invalid_pan_format(identity_app, identity_client):
+    uid = add_user(identity_app, "company_employee", "emp-badpan")
+    login_as(identity_client, uid, "company_employee")
+    response = _save_identity(identity_client, "invalid", "Emp Bad PAN")
+    assert response.status_code == 400
     assert "valid PAN" in response.get_data(as_text=True)
+    with identity_app.app_context():
+        assert IdentityInformation.query.filter_by(user_id=uid).first() is None
 
 
-def test_registration_normalizes_pan_to_uppercase(identity_app, identity_client):
-    response = identity_client.post("/register/company_employee", data={
-        "full_name": "Emp Lower PAN", "email": "emp-lowerpan@example.test",
-        "phone": "9000000013", "password": "StrongPass123", "confirm_password": "StrongPass123",
-        "pi_phone_number": "+919000000013", "pi_date_of_birth": "1990-01-01",
-        "pi_address": "123 Street", "pi_city": "City", "pi_state": "State", "pi_pincode": "110001",
-        "pan_number": "abcde1234f", "pan_name": "Emp Lower PAN",
-    }, follow_redirects=True)
-    assert response.status_code == 200
-    assert "Verify your email" in response.get_data(as_text=True)
+def test_identity_normalizes_pan_to_uppercase_and_encrypts(identity_app, identity_client):
+    uid = add_user(identity_app, "company_employee", "emp-lowerpan")
+    login_as(identity_client, uid, "company_employee")
+    response = _save_identity(identity_client, "abcde1234f", "Emp Lower PAN")
+    assert response.status_code in (200, 302)
 
     with identity_app.app_context():
-        ii = IdentityInformation.query.join(User).filter(User.email == "emp-lowerpan@example.test").first()
+        ii = IdentityInformation.query.filter_by(user_id=uid).first()
         assert ii is not None
-        decrypted = decrypt_identity_field(ii.pan_number_encrypted)
-        assert decrypted == "ABCDE1234F"
+        # Encrypted at rest: plaintext PAN is never stored
+        assert ii.pan_number_encrypted != "ABCDE1234F"
+        assert "ABCDE1234F" not in ii.pan_number_encrypted
+        # Normalized to uppercase before encryption
+        assert decrypt_identity_field(ii.pan_number_encrypted) == "ABCDE1234F"
 
 
-def test_registration_requires_pan_name(identity_app, identity_client):
-    response = identity_client.post("/register/company_employee", data={
-        "full_name": "Emp No PAN Name", "email": "emp-nopaname@example.test",
-        "phone": "9000000014", "password": "StrongPass123", "confirm_password": "StrongPass123",
-        "pi_phone_number": "+919000000014", "pi_date_of_birth": "1990-01-01",
-        "pi_address": "123 Street", "pi_city": "City", "pi_state": "State", "pi_pincode": "110001",
-        "pan_number": "ABCDE1234F", "pan_name": "",
-    }, follow_redirects=True)
-    assert response.status_code == 200
+def test_identity_requires_pan_name(identity_app, identity_client):
+    uid = add_user(identity_app, "company_employee", "emp-nopaname")
+    login_as(identity_client, uid, "company_employee")
+    response = _save_identity(identity_client, "ABCDE1234F", "")
+    assert response.status_code == 400
     assert "PAN holder name is required" in response.get_data(as_text=True)
+    with identity_app.app_context():
+        assert IdentityInformation.query.filter_by(user_id=uid).first() is None
 
 
 def test_duplicate_pan_prevention_across_roles(identity_app, identity_client):
-    # Employee registers with PAN
-    response1 = identity_client.post("/register/company_employee", data={
-        "full_name": "Emp Dup PAN", "email": "emp-dup@example.test",
-        "phone": "9000000015", "password": "StrongPass123", "confirm_password": "StrongPass123",
-        "pi_phone_number": "+919000000015", "pi_date_of_birth": "1990-01-01",
-        "pi_address": "123 Street", "pi_city": "City", "pi_state": "State", "pi_pincode": "110001",
-        "pan_number": "ABCDE1234F", "pan_name": "Emp Dup PAN",
-    }, follow_redirects=True)
-    assert response1.status_code == 200
+    emp_id = add_user(identity_app, "company_employee", "dup-emp")
+    cw_id = add_user(identity_app, "contract_worker", "dup-cw")
 
-    # Contract worker tries same PAN
-    response2 = identity_client.post("/register/contract_worker", data={
-        "full_name": "CW Dup PAN", "email": "cw-dup@example.test",
-        "phone": "9000000016", "password": "StrongPass123", "confirm_password": "StrongPass123",
-        "pi_phone_number": "+919000000016", "pi_date_of_birth": "1990-01-01",
-        "pi_address": "123 Street", "pi_city": "City", "pi_state": "State", "pi_pincode": "110001",
-        "pan_number": "ABCDE1234F", "pan_name": "CW Dup PAN",
-    }, follow_redirects=True)
-    assert response2.status_code == 200
-    assert "already registered to another account" in response2.get_data(as_text=True)
+    login_as(identity_client, emp_id, "company_employee")
+    first = _save_identity(identity_client, "ABCDE1234F", "Emp Dup PAN")
+    assert first.status_code in (200, 302)
+
+    login_as(identity_client, cw_id, "contract_worker")
+    second = _save_identity(identity_client, "ABCDE1234F", "CW Dup PAN")
+    assert second.status_code == 400
+    assert "already registered to another account" in second.get_data(as_text=True)
+
+    with identity_app.app_context():
+        assert IdentityInformation.query.filter_by(pan_hash=pan_hash("ABCDE1234F")).count() == 1
+
+
+def test_invalid_identity_update_preserves_existing_record(identity_app, identity_client):
+    uid = add_user(identity_app, "company_employee", "emp-keep")
+    login_as(identity_client, uid, "company_employee")
+    saved = _save_identity(identity_client, "ABCDE1234F", "Keep Me")
+    assert saved.status_code in (200, 302)
+
+    with identity_app.app_context():
+        before = IdentityInformation.query.filter_by(user_id=uid).first()
+        assert before is not None
+        before_hash = before.pan_hash
+        before_encrypted = before.pan_number_encrypted
+
+    # Invalid update (missing PAN) must not create or overwrite the record
+    invalid = _save_identity(identity_client, "", "")
+    assert invalid.status_code == 400
+
+    with identity_app.app_context():
+        records = IdentityInformation.query.filter_by(user_id=uid).all()
+        assert len(records) == 1
+        after = records[0]
+        assert after.pan_hash == before_hash
+        assert after.pan_number_encrypted == before_encrypted
 
 
 def test_registration_otp_and_approval_still_works(identity_app, identity_client, caplog):
     response = identity_client.post("/register/company_employee", data={
         "full_name": "OTP Person", "email": "otp-identity@example.test",
         "phone": "9000000017", "password": "StrongPass123", "confirm_password": "StrongPass123",
-        "pi_phone_number": "+919000000017", "pi_date_of_birth": "1988-07-25",
-        "pi_address": "789 Test Street", "pi_city": "Delhi", "pi_state": "Delhi", "pi_pincode": "110001",
-        "pan_number": "ABCDE1234F", "pan_name": "OTP Person",
     }, follow_redirects=True)
     assert response.status_code == 200
     assert "Verify your email" in response.get_data(as_text=True)
@@ -265,8 +280,8 @@ def test_registration_otp_and_approval_still_works(identity_app, identity_client
     with identity_app.app_context():
         user = User.query.filter_by(email="otp-identity@example.test").first()
         assert user.approval_status == "pending"
-        ii = IdentityInformation.query.filter_by(user_id=user.id).first()
-        assert ii is not None
+        # Registration no longer creates Identity Information
+        assert IdentityInformation.query.filter_by(user_id=user.id).first() is None
 
 
 # ---------------------------------------------------------------------------

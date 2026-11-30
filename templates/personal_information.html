@@ -11,7 +11,7 @@
   <!-- Completion Progress Circle -->
   <div class="card border-0 shadow-sm mb-4">
     <div class="card-body">
-      <div class="d-flex align-items-center gap-4">
+      <div class="d-flex align-items-center gap-4 flex-wrap">
         <div class="progress-circle" style="--pct: {{ completion }};">
           <svg class="progress-ring" width="120" height="120">
             <circle class="progress-ring__circle-bg" cx="60" cy="60" r="50"></circle>
@@ -22,29 +22,34 @@
             <span class="progress-circle__text">Complete</span>
           </div>
         </div>
-        <div>
-          <h3 class="h5 mb-1">Section Completion</h3>
+        <div class="flex-grow-1">
+          <h3 class="h5 mb-1">Profile Completion</h3>
           <div class="completion-list">
-            <div class="completion-item d-flex justify-content-between mb-2">
-              <span>Personal Information</span>
-              <span class="badge {% if completion >= 100 %}text-bg-success{% else %}text-bg-warning text-dark{% endif %}">{{ completion }}%</span>
-            </div>
-            <div class="completion-item d-flex justify-content-between mb-2">
-              <span>Identity Information</span>
-              <span class="badge text-bg-secondary">Coming Soon</span>
-            </div>
-            <div class="completion-item d-flex justify-content-between mb-2">
-              <span>Education Information</span>
-              <span class="badge {% if education_complete %}text-bg-success{% else %}text-bg-warning text-dark{% endif %}">{{ 'Complete' if education_complete else 'In Progress' }}</span>
-            </div>
-            <div class="completion-item d-flex justify-content-between mb-2">
-              <span>Experience Information</span>
-              <span class="badge {% if experience_complete %}text-bg-success{% else %}text-bg-warning text-dark{% endif %}">{{ 'Complete' if experience_complete else 'In Progress' }}</span>
-            </div>
-            <div class="completion-item d-flex justify-content-between mb-2">
-              <span>Bank Information</span>
-              <span class="badge {% if bank_complete %}text-bg-success{% else %}text-bg-warning text-dark{% endif %}">{{ 'Complete' if bank_complete else 'In Progress' }}</span>
-            </div>
+            <a href="{% if view_as_hr %}{{ url_for('personal_information_by_id', user_id=user.id) }}{% else %}{{ url_for('personal_information') }}{% endif %}" class="completion-item d-flex align-items-center">
+              <span class="completion-icon"><i class="ti ti-user" aria-hidden="true"></i></span>
+              <span class="flex-grow-1">Personal Information</span>
+              <i class="ti ti-chevron-right completion-chevron" aria-hidden="true"></i>
+            </a>
+            <a href="{% if view_as_hr %}{{ url_for('identity_information_by_id', user_id=user.id) }}{% else %}{{ url_for('identity_information') }}{% endif %}" class="completion-item d-flex align-items-center">
+              <span class="completion-icon"><i class="ti ti-key" aria-hidden="true"></i></span>
+              <span class="flex-grow-1">Identity Information</span>
+              <i class="ti ti-chevron-right completion-chevron" aria-hidden="true"></i>
+            </a>
+            <a href="{% if view_as_hr %}{{ url_for('education_information_by_id', user_id=user.id) }}{% else %}{{ url_for('education_information') }}{% endif %}" class="completion-item d-flex align-items-center">
+              <span class="completion-icon"><i class="ti ti-school" aria-hidden="true"></i></span>
+              <span class="flex-grow-1">Education Information</span>
+              <i class="ti ti-chevron-right completion-chevron" aria-hidden="true"></i>
+            </a>
+            <a href="{% if view_as_hr %}{{ url_for('experience_information_by_id', user_id=user.id) }}{% else %}{{ url_for('experience_information') }}{% endif %}" class="completion-item d-flex align-items-center">
+              <span class="completion-icon"><i class="ti ti-briefcase" aria-hidden="true"></i></span>
+              <span class="flex-grow-1">Experience Information</span>
+              <i class="ti ti-chevron-right completion-chevron" aria-hidden="true"></i>
+            </a>
+            <a href="{% if view_as_hr %}{{ url_for('bank_information_by_id', user_id=user.id) }}{% else %}{{ url_for('bank_information') }}{% endif %}" class="completion-item d-flex align-items-center">
+              <span class="completion-icon"><i class="ti ti-building-bank" aria-hidden="true"></i></span>
+              <span class="flex-grow-1">Bank Information</span>
+              <i class="ti ti-chevron-right completion-chevron" aria-hidden="true"></i>
+            </a>
           </div>
           <p class="small text-secondary mt-2">Completion is calculated from required fields only. Optional fields do not affect the percentage.</p>
         </div>

@@ -277,6 +277,68 @@ def upgrade_bank_schema(engine):
             connection.execute(insert(versions).values(version=version))
 
 
+def compute_module_completion(user_id):
+    """Module-wide Personal Information completion across all five sections.
+
+    Counts each required field (24 total) that is present on a successfully
+    saved record. For Education and Experience only the single most-complete
+    saved record contributes (no inflation from extra records). Drafts,
+    invalid, and unsaved data never count. Returns an integer percentage.
+    """
+    from models import (
+        PersonalInformation, IdentityInformation, EducationInformation,
+        ExperienceInformation, BankInformation,
+    )
+
+    total = 24
+    satisfied = 0
+
+    def present(value):
+        return value is not None and str(value).strip() != ""
+
+    with db.session.no_autoflush:
+        pi = PersonalInformation.query.filter_by(user_id=user_id).first()
+        if pi is not None:
+            for field in ("phone_number", "date_of_birth", "address", "city", "state", "pincode"):
+                if present(getattr(pi, field, None)):
+                    satisfied += 1
+
+        ii = IdentityInformation.query.filter_by(user_id=user_id).first()
+        if ii is not None:
+            if present(ii.pan_number_encrypted):
+                satisfied += 1
+            if present(ii.pan_name_encrypted):
+                satisfied += 1
+
+        edu_fields = ("qualification", "course_or_degree", "institution_name",
+                      "university_or_board", "year_of_passing", "grade_percentage_cgpa")
+        best_edu = 0
+        for record in EducationInformation.query.filter_by(user_id=user_id).all():
+            count = sum(1 for f in edu_fields if present(getattr(record, f, None)))
+            if count > best_edu:
+                best_edu = count
+        satisfied += best_edu
+
+        exp_fields = ("company_name", "designation", "employment_type",
+                      "start_date", "job_responsibilities")
+        best_exp = 0
+        for record in ExperienceInformation.query.filter_by(user_id=user_id).all():
+            count = sum(1 for f in exp_fields if present(getattr(record, f, None)))
+            if record.currently_working or record.end_date is not None:
+                count += 1
+            if count > best_exp:
+                best_exp = count
+        satisfied += best_exp
+
+        bank = BankInformation.query.filter_by(user_id=user_id).first()
+        if bank is not None:
+            for field in ("account_holder_name", "bank_name", "account_number_encrypted", "ifsc_code"):
+                if present(getattr(bank, field, None)):
+                    satisfied += 1
+
+    return round(satisfied / total * 100)
+
+
 def create_app(test_config=None):
     app = Flask(__name__)
     runtime_environment = get_runtime_environment_name()
@@ -457,7 +519,7 @@ def create_app(test_config=None):
         if user is None:
             return redirect(url_for("portal_selection"))
         pi = PersonalInformation.query.filter_by(user_id=user.id).first()
-        completion = pi.completion_percentage() if pi else 0
+        completion = compute_module_completion(user.id)
         education_complete = any(
             r.is_complete() for r in EducationInformation.query.filter_by(user_id=user.id).all()
         )
@@ -486,7 +548,7 @@ def create_app(test_config=None):
         if target is None or target.role not in ("company_employee", "contract_worker"):
             abort(404)
         pi = PersonalInformation.query.filter_by(user_id=user_id).first()
-        completion = pi.completion_percentage() if pi else 0
+        completion = compute_module_completion(user_id)
         education_complete = any(
             r.is_complete() for r in EducationInformation.query.filter_by(user_id=user_id).all()
         )
@@ -574,7 +636,7 @@ def create_app(test_config=None):
                 errors["phone_number"] = "Phone number must be at least 10 digits."
 
         if errors:
-            completion = pi.completion_percentage() if pi else 0
+            completion = compute_module_completion(user.id)
             return render_template(
                 "personal_information.html",
                 user=user,
@@ -1906,19 +1968,6 @@ def create_app(test_config=None):
             employee_id = request.form.get("employee_id", "").strip() or None
             password = request.form.get("password", "")
             confirm = request.form.get("confirm_password", "")
-            pi_phone_number = (request.form.get("pi_phone_number") or "").strip()
-            pi_date_of_birth = (request.form.get("pi_date_of_birth") or "").strip()
-            pi_gender = (request.form.get("pi_gender") or "").strip() or None
-            pi_nationality = (request.form.get("pi_nationality") or "").strip() or None
-            pi_address = (request.form.get("pi_address") or "").strip()
-            pi_city = (request.form.get("pi_city") or "").strip()
-            pi_state = (request.form.get("pi_state") or "").strip()
-            pi_pincode = (request.form.get("pi_pincode") or "").strip()
-            pi_emergency_contact_name = (request.form.get("pi_emergency_contact_name") or "").strip() or None
-            pi_emergency_contact_phone = (request.form.get("pi_emergency_contact_phone") or "").strip() or None
-            pi_relationship = (request.form.get("pi_relationship") or "").strip() or None
-            pan_number = normalize_pan(request.form.get("pan_number") or "")
-            pan_name = (request.form.get("pan_name") or "").strip()
 
             if not full_name or len(full_name) > 120:
                 flash("Enter your name (maximum 120 characters).", "danger")
@@ -1940,96 +1989,32 @@ def create_app(test_config=None):
                 flash("Company ID checking is not set up yet. Please contact HR to register.", "danger")
             elif employee_id and callable(app.config.get("EMPLOYEE_ID_VALIDATOR")) and not app.config["EMPLOYEE_ID_VALIDATOR"](role, employee_id):
                 flash("We could not confirm this ID against company records. Check it with HR.", "danger")
-            elif not pi_phone_number:
-                flash("Phone number is required.", "danger")
-            elif not pi_date_of_birth:
-                flash("Date of birth is required.", "danger")
-            elif not pi_address:
-                flash("Address is required.", "danger")
-            elif not pi_city:
-                flash("City is required.", "danger")
-            elif not pi_state:
-                flash("State is required.", "danger")
-            elif not pi_pincode:
-                flash("PIN code is required.", "danger")
-            elif not pi_pincode.isdigit() or len(pi_pincode) != 6:
-                flash("PIN code must be 6 digits.", "danger")
-            elif not pan_number:
-                flash("PAN number is required.", "danger")
-            elif not is_valid_pan(pan_number):
-                flash("Enter a valid PAN (format: ABCDE1234F).", "danger")
-            elif not pan_name:
-                flash("PAN holder name is required.", "danger")
-            elif len(pan_name) > 120:
-                flash("PAN holder name must be 120 characters or fewer.", "danger")
             else:
+                user = User(
+                    full_name=full_name,
+                    email=email,
+                    phone=phone,
+                    employee_id=employee_id,
+                    role=role,
+                    is_email_verified=False,
+                    approval_status="pending",
+                )
+                user.set_password(password)
+                db.session.add(user)
                 try:
-                    dob = datetime.strptime(pi_date_of_birth, "%Y-%m-%d").date()
-                    if dob > datetime.now(timezone.utc).replace(tzinfo=None).date():
-                        flash("Date of birth cannot be in the future.", "danger")
-                        raise ValueError("future dob")
-                except ValueError as exc:
-                    if str(exc) != "future dob":
-                        flash("Enter a valid date of birth (YYYY-MM-DD).", "danger")
-                    return render_template("register.html", role=role, role_label=ROLE_LABELS[role], form_data=request.form)
-                else:
-                    # Duplicate PAN detection before account creation
-                    pan_exists = IdentityInformation.query.filter_by(pan_hash=pan_hash(pan_number)).first()
-                    if pan_exists is not None:
-                        flash("This PAN number is already registered to another account.", "danger")
-                        return render_template("register.html", role=role, role_label=ROLE_LABELS[role], form_data=request.form)
-
-                    user = User(
-                        full_name=full_name,
-                        email=email,
-                        phone=pi_phone_number,
-                        employee_id=employee_id,
-                        role=role,
-                        is_email_verified=False,
-                        approval_status="pending",
-                    )
-                    user.set_password(password)
-                    db.session.add(user)
-                    try:
-                        db.session.commit()
-                    except Exception:
-                        db.session.rollback()
-                        current_app.logger.exception("Registration database error")
-                        flash("Could not create the account. Check the database and try again.", "danger")
-                        return render_template("register.html", role=role, role_label=ROLE_LABELS[role], form_data=request.form)
-
-                    pi = PersonalInformation(
-                        user_id=user.id,
-                        phone_number=pi_phone_number,
-                        date_of_birth=dob,
-                        gender=pi_gender,
-                        nationality=pi_nationality,
-                        address=pi_address,
-                        city=pi_city,
-                        state=pi_state,
-                        pincode=pi_pincode,
-                        emergency_contact_name=pi_emergency_contact_name,
-                        emergency_contact_phone=pi_emergency_contact_phone,
-                        relationship=pi_relationship,
-                    )
-                    db.session.add(pi)
-
-                    ii = IdentityInformation(
-                        user_id=user.id,
-                        pan_number_encrypted=encrypt_identity_field(pan_number),
-                        pan_name_encrypted=encrypt_identity_field(pan_name),
-                        pan_masked=mask_pan(pan_number),
-                        pan_hash=pan_hash(pan_number),
-                    )
-                    db.session.add(ii)
                     db.session.commit()
+                except Exception:
+                    db.session.rollback()
+                    current_app.logger.exception("Registration database error")
+                    flash("Could not create the account. Check the database and try again.", "danger")
+                    return render_template("register.html", role=role, role_label=ROLE_LABELS[role], form_data=request.form)
 
-                    issue_dev_otp(user)
-                    session["pending_verification_email"] = user.email
-                    session["pending_registration_user_id"] = user.id
-                    session["pending_biometric_after_otp"] = request.form.get("biometric_method") == "face"
-                    flash("Your request is saved. Verify your email first, then HR will review your request.", "info")
-                    return redirect(url_for("verify_otp"))
+                issue_dev_otp(user)
+                session["pending_verification_email"] = user.email
+                session["pending_registration_user_id"] = user.id
+                session["pending_biometric_after_otp"] = request.form.get("biometric_method") == "face"
+                flash("Your request is saved. Verify your email first, then HR will review your request.", "info")
+                return redirect(url_for("verify_otp"))
 
         return render_template("register.html", role=role, role_label=ROLE_LABELS[role])
 
@@ -2826,3 +2811,4 @@ app = create_app()
 
 if __name__ == "__main__":
     app.run(debug=os.getenv("FLASK_DEBUG", "true").lower() == "true")
+

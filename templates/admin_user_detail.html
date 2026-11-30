@@ -67,6 +67,19 @@
       <div class="col-md-6"><div class="metric-box"><span class="metric-label">Last Login</span><strong>{{ user.last_login_at|ist('%Y-%m-%d %H:%M') if user.last_login_at else 'Never' }}</strong></div></div>
       <div class="col-md-6"><div class="metric-box"><span class="metric-label">Email Verification</span><strong>{{ 'Verified' if user.is_email_verified else 'Pending' }}</strong></div></div>
     </div>
+
+    {% if user.role in ('company_employee', 'contract_worker') %}
+    <div class="mt-4">
+      <h3 class="h6 fw-bold text-uppercase text-muted mb-3">Information Sections</h3>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('personal_information_by_id', user_id=user.id) }}" class="btn btn-outline-primary btn-sm"><i class="ti ti-address-book" aria-hidden="true"></i> Personal Information</a>
+        <a href="{{ url_for('identity_information_by_id', user_id=user.id) }}" class="btn btn-outline-primary btn-sm"><i class="ti ti-key" aria-hidden="true"></i> Identity Information</a>
+        <a href="{{ url_for('education_information_by_id', user_id=user.id) }}" class="btn btn-outline-primary btn-sm"><i class="ti ti-school" aria-hidden="true"></i> Education Information</a>
+        <a href="{{ url_for('experience_information_by_id', user_id=user.id) }}" class="btn btn-outline-primary btn-sm"><i class="ti ti-briefcase" aria-hidden="true"></i> Experience Information</a>
+        <a href="{{ url_for('bank_information_by_id', user_id=user.id) }}" class="btn btn-outline-primary btn-sm"><i class="ti ti-building-bank" aria-hidden="true"></i> Bank Information</a>
+      </div>
+    </div>
+    {% endif %}
   </div>
 </div>
 {% endblock %}
