@@ -3,15 +3,12 @@ import logging
 import os
 import re
 import secrets
-import smtplib
-import ssl
 import hashlib
 import uuid
 import cv2
 import numpy as np
 from datetime import datetime, timedelta, timezone
 from functools import wraps
-from email.message import EmailMessage
 from pathlib import Path
 
 from flask import (
@@ -35,11 +32,12 @@ from modules.identity import (
     encrypt_identity_field,
     decrypt_identity_field,
 )
+from modules.email import send_email
 
 load_dotenv(Path(__file__).resolve().parent / ".env", override=True)
 
 ROLE_LABELS = {
-    "contract_worker": "Contract Worker",
+    "contract_worker": "Airport Employees",
     "company_employee": "Company Employee",
     "hr_admin": "HR Administrator",
 }
@@ -368,6 +366,13 @@ def create_app(test_config=None):
         SMTP_DEFAULT_SENDER=smtp_default_sender,
         SMTP_SENDER=smtp_default_sender,
         MAIL_SENDER_EMAIL=mail_sender_email,
+        MAIL_PROVIDER=os.getenv("MAIL_PROVIDER", "smtp"),
+        MAIL_FROM_NAME=os.getenv("MAIL_FROM_NAME") or "CONNECT",
+        MAIL_TIMEOUT_SECONDS=int(os.getenv("MAIL_TIMEOUT_SECONDS", "10")) if os.getenv("MAIL_TIMEOUT_SECONDS") else 10,
+        OTP_RESEND_COOLDOWN_SECONDS=int(os.getenv("OTP_RESEND_COOLDOWN_SECONDS", "60")) if os.getenv("OTP_RESEND_COOLDOWN_SECONDS") else 60,
+        OTP_RESEND_MAX_PER_HOUR=int(os.getenv("OTP_RESEND_MAX_PER_HOUR", "5")) if os.getenv("OTP_RESEND_MAX_PER_HOUR") else 5,
+        PASSWORD_RESET_TTL_MINUTES=int(os.getenv("PASSWORD_RESET_TTL_MINUTES", "15")) if os.getenv("PASSWORD_RESET_TTL_MINUTES") else 15,
+        PASSWORD_RESET_COOLDOWN_SECONDS=int(os.getenv("PASSWORD_RESET_COOLDOWN_SECONDS", "60")) if os.getenv("PASSWORD_RESET_COOLDOWN_SECONDS") else 60,
         ATTENDANCE_TIMEZONE=os.getenv("ATTENDANCE_TIMEZONE", "Asia/Kolkata"),
         ATTENDANCE_SHIFT_START=os.getenv("ATTENDANCE_SHIFT_START", "09:00"),
         ATTENDANCE_GRACE_MINUTES=int(os.getenv("ATTENDANCE_GRACE_MINUTES", "15")),
@@ -1892,15 +1897,29 @@ def create_app(test_config=None):
         )
 
 
-    def issue_dev_otp(user):
+    def issue_otp(user):
+        """Generate a fresh six-digit OTP, email it, and persist it on success.
+
+        Returns True only when a new code was delivered and stored. When delivery
+        fails the previously valid OTP (if any) is left untouched so the user can
+        retry without losing a working code. The code is never logged.
+        """
         code = f"{secrets.randbelow(1_000_000):06d}"
+        html = render_template("email/otp.html", full_name=user.full_name, code=code)
+        text = (
+            f"Hello {user.full_name},\n\n"
+            f"Your CONNECT verification code is {code}.\n\n"
+            "It expires in five minutes. If you did not request this email, "
+            "you can safely ignore it.\n"
+        )
+        result = send_email(user.email, "CONNECT verification code", text, html)
+        if not result.ok:
+            return False
         user.otp_hash = hash_otp(code, app.config["SECRET_KEY"])
         user.otp_expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=app.config["OTP_TTL_MINUTES"])
         user.otp_attempts = 0
         db.session.commit()
-        # Development-only delivery: printed to the server terminal, never stored in session.
-        current_app.logger.warning("DEVELOPMENT OTP for %s: %s", user.email, code)
-        return code
+        return True
 
     def save_profile_photo(file_storage):
         if file_storage is None or not file_storage.filename:
@@ -2009,11 +2028,15 @@ def create_app(test_config=None):
                     flash("Could not create the account. Check the database and try again.", "danger")
                     return render_template("register.html", role=role, role_label=ROLE_LABELS[role], form_data=request.form)
 
-                issue_dev_otp(user)
+                delivered = issue_otp(user)
                 session["pending_verification_email"] = user.email
                 session["pending_registration_user_id"] = user.id
                 session["pending_biometric_after_otp"] = request.form.get("biometric_method") == "face"
-                flash("Your request is saved. Verify your email first, then HR will review your request.", "info")
+                if delivered:
+                    session["otp_resend_last"] = datetime.now(timezone.utc).timestamp()
+                    flash("Your request is saved. We sent a verification code to your email.", "info")
+                else:
+                    flash("Your request is saved, but we could not email the code. Use Resend to try again.", "warning")
                 return redirect(url_for("verify_otp"))
 
         return render_template("register.html", role=role, role_label=ROLE_LABELS[role])
@@ -2069,7 +2092,7 @@ def create_app(test_config=None):
                 flash("Email verified. Your account request is now pending HR review. Check its status for updates.", "success")
                 return redirect(url_for("registration_status"))
 
-        return render_template("verify_otp.html", email=email)
+        return render_template("verify_otp.html", email=email, cooldown=app.config["OTP_RESEND_COOLDOWN_SECONDS"])
 
     @app.route("/registration-status", methods=["GET", "POST"])
     def registration_status():
@@ -2116,12 +2139,114 @@ def create_app(test_config=None):
     def resend_otp():
         email = session.get("pending_verification_email")
         user = User.query.filter_by(email=email).first() if email else None
-        if not user:
-            flash("Registration session not found. Please register again.", "warning")
-            return redirect(url_for("portal_selection"))
-        issue_dev_otp(user)
-        flash("A new development OTP was printed in the Flask terminal.", "info")
+        generic = "If the account is eligible, a new verification code has been sent."
+        if not user or not user.is_active or user.is_email_verified:
+            flash(generic, "info")
+            return redirect(url_for("verify_otp") if email else url_for("portal_selection"))
+
+        now = datetime.now(timezone.utc).timestamp()
+        cooldown = app.config["OTP_RESEND_COOLDOWN_SECONDS"]
+        last = session.get("otp_resend_last")
+        if last and now - last < cooldown:
+            flash("Please wait a moment before requesting another code.", "warning")
+            return redirect(url_for("verify_otp"))
+
+        recent = [stamp for stamp in session.get("otp_resend_times", []) if now - stamp < 3600]
+        if len(recent) >= app.config["OTP_RESEND_MAX_PER_HOUR"]:
+            flash("You have requested too many codes. Please try again later.", "warning")
+            return redirect(url_for("verify_otp"))
+
+        if issue_otp(user):
+            recent.append(now)
+            session["otp_resend_times"] = recent
+            session["otp_resend_last"] = now
+        # Success and failure both return the same generic message to avoid
+        # disclosing whether the address has an account or whether delivery worked.
+        flash(generic, "info")
         return redirect(url_for("verify_otp"))
+
+    @app.route("/forgot-password", methods=["GET", "POST"])
+    def forgot_password():
+        if request.method == "POST":
+            email = request.form.get("email", "").strip().lower()
+            # Cooldown protection against abuse
+            now = datetime.now(timezone.utc).timestamp()
+            cooldown = app.config["PASSWORD_RESET_COOLDOWN_SECONDS"]
+            last = session.get("password_reset_last")
+            if last and now - last < cooldown:
+                flash("Please wait a moment before requesting another reset link.", "warning")
+                return redirect(url_for("forgot_password"))
+            user = User.query.filter_by(email=email).first()
+            if user and user.is_active:
+                # Invalidate any previous reset token for this account
+                user.password_reset_token_hash = None
+                user.password_reset_expires_at = None
+                db.session.commit()
+                # Generate a new single-use reset token
+                token = secrets.token_urlsafe(32)
+                token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+                expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=app.config["PASSWORD_RESET_TTL_MINUTES"])
+                user.password_reset_token_hash = token_hash
+                user.password_reset_expires_at = expires_at
+                db.session.commit()
+                # Send the reset link by email
+                reset_url = url_for("reset_password", token=token, _external=True)
+                html = render_template(
+                    "email/reset_password.html",
+                    full_name=user.full_name,
+                    reset_url=reset_url,
+                    ttl_minutes=app.config["PASSWORD_RESET_TTL_MINUTES"],
+                )
+                text = (
+                    f"Hello {user.full_name},\n\n"
+                    f"Use this link to reset your CONNECT password:\n{reset_url}\n\n"
+                    f"The link expires in {app.config['PASSWORD_RESET_TTL_MINUTES']} minutes. "
+                    "If you did not request this, you can safely ignore it.\n"
+                )
+                result = send_email(user.email, "CONNECT password reset", text, html)
+                if not result.ok:
+                    user.password_reset_token_hash = None
+                    user.password_reset_expires_at = None
+                    db.session.commit()
+                    flash("We could not send the reset email. Please try again later.", "warning")
+                    return redirect(url_for("forgot_password"))
+                session["password_reset_last"] = now
+            # Generic message whether or not the account exists (enumeration protection)
+            flash("If an account with that email exists, a password-reset link has been sent.", "info")
+            return redirect(url_for("forgot_password"))
+        return render_template("forgot_password.html")
+
+    @app.route("/reset-password/<token>", methods=["GET", "POST"])
+    def reset_password(token):
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        user = User.query.filter_by(password_reset_token_hash=token_hash).first()
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        if (
+            not user
+            or not user.password_reset_expires_at
+            or now > user.password_reset_expires_at
+        ):
+            return render_template(
+                "reset_password.html",
+                valid_token=False,
+                message="This reset link is invalid or expired.",
+            )
+        if request.method == "POST":
+            new_password = request.form.get("new_password", "")
+            confirm_password = request.form.get("confirm_password", "")
+            if not password_policy_is_valid(new_password):
+                flash("Password must be between 10 and 128 characters.", "danger")
+                return render_template("reset_password.html", valid_token=True)
+            if new_password != confirm_password:
+                flash("Passwords do not match.", "danger")
+                return render_template("reset_password.html", valid_token=True)
+            user.set_password(new_password)
+            user.password_reset_token_hash = None
+            user.password_reset_expires_at = None
+            db.session.commit()
+            flash("Your password has been reset. Please sign in with your new password.", "success")
+            return redirect(url_for("login", role=user.role))
+        return render_template("reset_password.html", valid_token=True)
 
     @app.route("/change-password", methods=["GET", "POST"])
     @login_required
@@ -2171,7 +2296,18 @@ def create_app(test_config=None):
             elif not user.is_email_verified:
                 session["pending_verification_email"] = user.email
                 session["pending_login_biometric_setup"] = request.form.get("intent") == "biometric_setup"
-                flash("Please verify your email before logging in.", "warning")
+                has_valid_otp = bool(
+                    user.otp_hash and user.otp_expires_at
+                    and datetime.now(timezone.utc).replace(tzinfo=None) <= user.otp_expires_at
+                )
+                if not has_valid_otp:
+                    if issue_otp(user):
+                        session["otp_resend_last"] = datetime.now(timezone.utc).timestamp()
+                        flash("Please verify your email. We sent a new verification code to your email.", "warning")
+                    else:
+                        flash("Please verify your email. Use Resend to request a new code.", "warning")
+                else:
+                    flash("Please verify your email before logging in.", "warning")
                 return redirect(url_for("verify_otp"))
             elif user.approval_status == "pending":
                 if (request.form.get("intent") == "biometric_setup" and user.is_email_verified
@@ -2222,7 +2358,7 @@ def create_app(test_config=None):
     @app.get("/dashboard/worker")
     @role_required("contract_worker")
     def worker_dashboard():
-        return render_template("dashboard.html", title="Contract Worker Dashboard", subtitle="Your workforce workspace", role="Contract Worker")
+        return render_template("dashboard.html", title="Airport Employees Dashboard", subtitle="Your workforce workspace", role="Airport Employees")
 
     @app.get("/dashboard/employee")
     @role_required("company_employee")
@@ -2486,31 +2622,17 @@ def create_app(test_config=None):
 
         preferences = db.session.get(UserPreference, applicant.id)
         if preferences is None or preferences.email_notifications:
-            smtp_host = app.config.get("SMTP_SERVER")
-            if smtp_host:
-                try:
-                    email = EmailMessage()
-                    email["Subject"] = "CONNECT registration decision"
-                    email["From"] = app.config.get("MAIL_SENDER_EMAIL") or app.config.get("SMTP_DEFAULT_SENDER")
-                    email["To"] = applicant.email
-                    email.set_content(f"Hello {applicant.full_name},\n\n{message}\n")
-                    if app.config.get("SMTP_USE_SSL"):
-                        with smtplib.SMTP_SSL(smtp_host, app.config.get("SMTP_PORT", 465), timeout=10) as mailer:
-                            if app.config.get("SMTP_USERNAME"):
-                                mailer.login(app.config["SMTP_USERNAME"], app.config.get("SMTP_PASSWORD") or "")
-                            mailer.send_message(email)
-                    else:
-                        with smtplib.SMTP(smtp_host, app.config.get("SMTP_PORT", 587), timeout=10) as mailer:
-                            if app.config.get("SMTP_USE_TLS"):
-                                mailer.starttls(context=ssl.create_default_context())
-                            if app.config.get("SMTP_USERNAME"):
-                                mailer.login(app.config["SMTP_USERNAME"], app.config.get("SMTP_PASSWORD") or "")
-                            mailer.send_message(email)
-                except Exception:
-                    app.logger.exception("Could not email registration decision for user %s", applicant.id)
-                    flash("Decision saved. Email could not be sent; the applicant can check Registration Status.", "warning")
-                else:
+            if app.config.get("SMTP_SERVER"):
+                html = render_template(
+                    "email/decision.html", full_name=applicant.full_name,
+                    message=message, decision=decision,
+                )
+                text = f"Hello {applicant.full_name},\n\n{message}\n"
+                result = send_email(applicant.email, "CONNECT registration decision", text, html)
+                if result.ok:
                     flash("Decision saved and email notification sent.", "success")
+                else:
+                    flash("Decision saved. Email could not be sent; the applicant can check Registration Status.", "warning")
             else:
                 app.logger.info("SMTP is not configured; registration decision is available in CONNECT for %s", applicant.email)
                 flash("Decision saved. The applicant can check Registration Status for the update.", "success")

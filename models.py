@@ -30,6 +30,8 @@ class User(db.Model):
     otp_hash = db.Column(db.String(64), nullable=True)
     otp_expires_at = db.Column(db.DateTime, nullable=True)
     otp_attempts = db.Column(db.Integer, nullable=False, default=0)
+    password_reset_token_hash = db.Column(db.String(128), nullable=True)
+    password_reset_expires_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
     last_login_at = db.Column(db.DateTime, nullable=True)
 

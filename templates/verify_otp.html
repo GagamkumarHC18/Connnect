@@ -3,8 +3,9 @@
 {% block content %}
 <div class="auth-card mx-auto">
   <h1 class="h3 fw-bold">Verify your email</h1>
-  <p class="text-secondary">Development OTP for <strong>{{ email }}</strong> is printed in the Flask terminal. It expires in five minutes.</p>
-  <form method="post"><div class="mb-3"><label class="form-label">6-digit OTP</label><input class="form-control" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></div><button class="btn btn-primary w-100">Verify and continue</button></form>
-  <form method="post" action="{{ url_for('resend_otp') }}" class="mt-2"><button class="btn btn-outline-secondary w-100">Resend development OTP</button></form>
+  <p class="text-secondary">We sent a six-digit verification code to <strong>{{ email }}</strong>. It expires in five minutes. If you did not request it, you can ignore the email.</p>
+  <form method="post"><div class="mb-3"><label class="form-label" for="otp">6-digit OTP</label><input class="form-control" name="otp" id="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></div><button class="btn btn-primary w-100">Verify and continue</button></form>
+  <form method="post" action="{{ url_for('resend_otp') }}" class="mt-2"><button class="btn btn-outline-secondary w-100">Resend verification code</button></form>
+  <p class="text-secondary small mt-2 mb-0">You can request a new code about every {{ cooldown }} seconds, up to a limited number per hour.</p>
 </div>
 {% endblock %}

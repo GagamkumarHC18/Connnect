@@ -6,6 +6,7 @@ from extensions import db
 from models import User
 from modules.auth.migrations import upgrade_account_schema
 from modules.auth.models import LoginActivity, RegistrationApprovalEvent, UserNotification, UserPreference
+from conftest import extract_otp
 
 
 @pytest.fixture()
@@ -99,7 +100,7 @@ def test_non_hr_roles_cannot_open_registration_approval_pages(app, client, role)
     assert client.post("/admin/registration-requests/1/decision", data={"decision": "approved"}).status_code == 403
 
 
-def test_registration_is_pending_without_generated_id_and_status_is_private(app, client, caplog):
+def test_registration_is_pending_without_generated_id_and_status_is_private(app, client, email_outbox):
     response = client.post("/register/company_employee", data={
         "full_name": "New Person", "email": "new@example.test", "phone": "9000000000",
         "employee_id": "COMP-7401", "password": "StrongPass123", "confirm_password": "StrongPass123",
@@ -113,8 +114,7 @@ def test_registration_is_pending_without_generated_id_and_status_is_private(app,
         user = User.query.filter_by(email="new@example.test").one()
         assert user.approval_status == "pending"
         assert user.employee_id == "COMP-7401"
-    otp_record = next(record for record in caplog.records if "DEVELOPMENT OTP for new@example.test" in record.message)
-    otp = otp_record.message.rsplit(": ", 1)[-1]
+    otp = extract_otp(email_outbox.last["text"])
     verified = client.post("/verify-otp", data={"otp": otp}, follow_redirects=True)
     assert "pending HR review" in verified.get_data(as_text=True)
     blocked = client.post("/login/company_employee", data={
@@ -194,7 +194,7 @@ def test_account_migration_is_versioned_idempotent_and_preserves_legacy_rows(app
         upgrade_account_schema(db.engine)
         assert db.session.get(User, user_id) is not None
         versions = db.session.execute(db.text("SELECT version FROM connect_account_migrations")).scalars().all()
-        assert versions == ["0001_registration_approval_and_settings"]
+        assert versions == ["0001_registration_approval_and_settings", "0002_password_reset_tokens"]
 
 
 def test_account_migration_adds_columns_to_an_existing_users_table_without_recreating_it():

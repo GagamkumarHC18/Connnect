@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CONNECT registration decision</title>
+</head>
+<body style="margin:0;padding:0;background:#F5F3FF;font-family:Inter,'Segoe UI',system-ui,-apple-system,sans-serif;color:#24134D;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F3FF;padding:24px 0;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border:1px solid #E7E1F2;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td style="background:#24134D;padding:20px 28px;color:#FFFFFF;font-weight:800;letter-spacing:.08em;font-size:18px;">CONNECT</td>
+          </tr>
+          <tr>
+            <td style="padding:28px;">
+              <h1 style="margin:0 0 8px;font-size:20px;color:#24134D;">Registration update</h1>
+              <p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#5F6D80;">Hello {{ full_name }},</p>
+              <div style="background:{% if decision == 'approved' %}#DCFCE7{% else %}#FEE2E2{% endif %};border:1px solid {% if decision == 'approved' %}#BBF7D0{% else %}#FECACA{% endif %};border-radius:12px;padding:16px 18px;font-size:15px;line-height:1.5;color:#24134D;">
+                {{ message }}
+              </div>
+              <p style="margin:20px 0 0;font-size:13px;line-height:1.5;color:#5F6D80;">
+                You can check the latest status at any time from the Registration Status page.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="background:#FAF9FE;border-top:1px solid #E7E1F2;padding:14px 28px;font-size:12px;color:#7A6E93;">
+              CONNECT Workforce &mdash; automated message, please do not reply.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

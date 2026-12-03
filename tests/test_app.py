@@ -10,6 +10,7 @@ import numpy as np
 from app import create_app
 from extensions import db
 from models import User
+from conftest import extract_otp
 
 
 @pytest.fixture()
@@ -69,7 +70,7 @@ def test_password_visibility_control_exists_on_login_and_registration_pages(clie
         assert 'aria-label="Show password"' in html
 
 
-def test_registration_gets_otp_and_can_verify(app, client, caplog):
+def test_registration_gets_otp_and_can_verify(app, client, email_outbox):
     response = client.post("/register/contract_worker", data={
         "full_name": "Test Worker",
         "email": "worker@example.com",
@@ -89,8 +90,7 @@ def test_registration_gets_otp_and_can_verify(app, client, caplog):
     assert "Verify your email" in response.get_data(as_text=True)
     assert "csrf_token" not in response.get_data(as_text=True)
 
-    otp_record = next(r for r in caplog.records if "DEVELOPMENT OTP" in r.message)
-    otp = otp_record.message.rsplit(": ", 1)[-1]
+    otp = extract_otp(email_outbox.last["text"])
     verified = client.post("/verify-otp", data={"otp": otp}, follow_redirects=True)
     assert verified.status_code == 200
     assert "pending HR review" in verified.get_data(as_text=True)
@@ -99,7 +99,7 @@ def test_registration_gets_otp_and_can_verify(app, client, caplog):
         assert pending.approval_status == "pending"
 
 
-def test_registration_can_enroll_face_after_email_otp_without_dashboard(app, client, caplog, monkeypatch):
+def test_registration_can_enroll_face_after_email_otp_without_dashboard(app, client, email_outbox, monkeypatch):
     from modules.attendance import biometric_routes
     from modules.attendance.models import FaceBiometricEnrollment
 
@@ -123,8 +123,7 @@ def test_registration_can_enroll_face_after_email_otp_without_dashboard(app, cli
         "pan_name": "Face Applicant",
     })
     assert response.status_code == 302 and response.headers["Location"].endswith("/verify-otp")
-    otp_record = next(r for r in reversed(caplog.records) if "DEVELOPMENT OTP" in r.message and "face-applicant@example.test" in r.message)
-    otp = otp_record.message.rsplit(": ", 1)[-1]
+    otp = extract_otp(email_outbox.last["text"])
     verified = client.post("/verify-otp", data={"otp": otp}, follow_redirects=True)
     assert verified.status_code == 200
     assert b"Set up face attendance" in verified.data
@@ -169,7 +168,7 @@ def test_registration_can_enroll_face_after_email_otp_without_dashboard(app, cli
         assert db.session.get(User, pending_user_id).approval_status == "pending"
 
 
-def test_verify_otp_page_has_no_hidden_token_and_accepts_post_without_csrf(app, client, caplog):
+def test_verify_otp_page_has_no_hidden_token_and_accepts_post_without_csrf(app, client, email_outbox):
     client.post("/register/contract_worker", data={
         "full_name": "OTP User",
         "email": "otpuser@example.com",
@@ -186,8 +185,7 @@ def test_verify_otp_page_has_no_hidden_token_and_accepts_post_without_csrf(app, 
         "pan_name": "OTP User",
     }, follow_redirects=True)
 
-    otp_record = next(r for r in caplog.records if "DEVELOPMENT OTP" in r.message)
-    otp = otp_record.message.rsplit(": ", 1)[-1]
+    otp = extract_otp(email_outbox.last["text"])
 
     verify_page = client.get("/verify-otp")
     assert verify_page.status_code == 200
@@ -210,7 +208,7 @@ def test_stale_contract_worker_session_does_not_leak_into_company_employee_flow(
     response = client.get("/register/company_employee")
     assert response.status_code == 200
     assert "Company Employee Registration" in response.get_data(as_text=True)
-    assert "Contract Worker Registration" not in response.get_data(as_text=True)
+    assert "Airport Employees Registration" not in response.get_data(as_text=True)
 
     with client.session_transaction() as session:
         assert session.get("role") is None

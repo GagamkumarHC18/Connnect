@@ -1,9 +1,9 @@
 """Non-destructive, versioned account approval migration."""
 
-from sqlalchemy import Column, MetaData, String, Table, insert, inspect, select
+from sqlalchemy import Column, DateTime, MetaData, String, Table, insert, inspect, select
 
 
-MIGRATIONS = ("0001_registration_approval_and_settings",)
+MIGRATIONS = ("0001_registration_approval_and_settings", "0002_password_reset_tokens")
 
 
 def upgrade_account_schema(engine):
@@ -28,6 +28,11 @@ def upgrade_account_schema(engine):
                 "approval_reviewed_at": "DATETIME NULL",
                 "approval_note": "VARCHAR(500) NULL",
             }
+            if version == "0002_password_reset_tokens":
+                additions.update({
+                    "password_reset_token_hash": "VARCHAR(128) NULL",
+                    "password_reset_expires_at": "DATETIME NULL",
+                })
             for name, definition in additions.items():
                 if name not in columns:
                     connection.exec_driver_sql(f"ALTER TABLE users ADD COLUMN {name} {definition}")
